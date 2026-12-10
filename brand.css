@@ -18,7 +18,8 @@
   --waad-doc-text: #12211b;
   --waad-doc-line: #d8e2dc;
   --waad-doc-dim: #5b6b63;
-  --waad-logo: url('assets/logo-waad.svg');
+  --waad-logo: url('assets/waad-mark-light.svg');
+  --waad-lockup: url('assets/waad-lockup-light.svg');
 }
 
 /* تطبيق الهوية على العناصر الأساسية */
@@ -64,7 +65,8 @@ body { background: var(--waad-bg); color: var(--waad-text); }
 .doc-foot { border-block-start: 1px solid var(--waad-doc-line); padding-block-start: 8px; font-size: 0.75rem; color: var(--waad-doc-dim); }
 
 /* اللوجو والتوقيعات */
-.doc-brandbox { display: flex; align-items: center; gap: 10px; }
+.doc-brandbox { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.doc-lockup { width: 210px; height: auto; display: block; }
 .doc-logo { width: 40px; height: 40px; flex: 0 0 auto; background: var(--waad-logo) center/contain no-repeat; display: inline-block; }
 .doc-signs { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-block-start: 16px; }
 .doc-sign { font-size: 0.8rem; }
