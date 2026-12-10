@@ -422,29 +422,46 @@ export function openStudio(opts) {
     fitPapers(overlay);
   }
 
+  function setItem(i, f, val) {
+    if (!cur.items[i]) return;
+    cur.items[i] = Object.assign({}, cur.items[i], { [f]: val });
+  }
+
   function wire() {
     overlay.querySelectorAll('[data-f]').forEach((inp) => {
+      // صفوف البنود مستمعينها مفوّضين على #wdItems تحت، عشان ما يضيعوش لما renderItems تعيد رسمهم
+      if (inp.dataset.i != null) return;
       const f = inp.dataset.f;
       inp.addEventListener('input', () => {
         const val = inp.value;
         if (f === 'discount.value') cur.discount = Object.assign({}, cur.discount, { value: val });
         else if (f === 'discount.type') cur.discount = Object.assign({}, cur.discount, { type: val });
-        else if (inp.dataset.i != null) {
-          const i = Number(inp.dataset.i);
-          cur.items[i] = Object.assign({}, cur.items[i], { [f]: val });
-        } else cur[f] = val;
+        else cur[f] = val;
         refresh();
       });
       if (inp.tagName === 'SELECT') inp.addEventListener('change', () => inp.dispatchEvent(new Event('input')));
     });
 
-    overlay.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
-      const i = Number(b.dataset.del);
-      if (cur.items.length === 1) { cur.items = [{ desc: '', qty: 1, price: '' }]; }
-      else cur.items.splice(i, 1);
-      renderItems();
-      refresh();
-    }));
+    // البنود: تفويض على الحاوية نفسها (هي ما بتتبدلش، اللي بيتبدل محتواها)
+    const itemsHost = overlay.querySelector('#wdItems');
+    if (itemsHost) {
+      itemsHost.addEventListener('input', (ev) => {
+        const inp = ev.target && ev.target.closest ? ev.target.closest('[data-f]') : null;
+        if (!inp || inp.dataset.i == null) return;
+        setItem(Number(inp.dataset.i), inp.dataset.f, inp.value);
+        refresh();
+      });
+      itemsHost.addEventListener('click', (ev) => {
+        const b = ev.target && ev.target.closest ? ev.target.closest('[data-del]') : null;
+        if (!b) return;
+        ev.preventDefault();
+        const i = Number(b.dataset.del);
+        if (cur.items.length === 1) { cur.items = [{ desc: '', qty: 1, price: '' }]; }
+        else cur.items.splice(i, 1);
+        renderItems();
+        refresh();
+      });
+    }
 
     const add = overlay.querySelector('#wdAddItem');
     if (add) add.addEventListener('click', () => {
@@ -499,8 +516,9 @@ export function openStudio(opts) {
     });
     const btn = overlay.querySelector('#wdSave');
     if (btn) { btn.disabled = true; btn.textContent = 'بيحفظ…'; }
+    let savedDoc = doc;
     try {
-      const savedDoc = (await (o.onSave ? o.onSave(doc) : doc)) || doc;
+      savedDoc = (await (o.onSave ? o.onSave(doc) : doc)) || doc;
       cur = savedDoc;
       showSaved(savedDoc);
       toast(`اتحفظ ${savedDoc.number} في المكتب`);
