@@ -377,3 +377,174 @@ body.page-open{overflow:hidden}
   .topbar-actions .btn{padding:8px 12px;font-size:.8rem}
   .whoami{display:none}
 }
+
+/* ================= نظام تصميم واحد — لون هادي + لون تمييز واحد ================= */
+:root{
+  --green-900:#06120e;
+  --green-800:#0a1e18;
+  --green-700:#0d261e;
+  --green-600:#12332a;
+  --gold:#d3b055;
+  --gold-soft:#e6cf8a;
+  --cream:#eef2ee;
+  --muted:#93a89d;
+  --line:rgba(211,176,85,.16);
+  --line-soft:rgba(255,255,255,.07);
+  --card:#0a1e18;
+  --card-2:#0e271f;
+  --danger:#cf6a4f;
+  --ok:#4fb894;
+  --blue:#5b8fc7;
+  --radius:14px;
+  --shadow:0 10px 26px rgba(0,0,0,.34);
+}
+body{
+  font-family:"Noto Kufi Arabic","Segoe UI",system-ui,-apple-system,"Noto Naskh Arabic",Tahoma,sans-serif;
+  font-size:15px;line-height:1.62;letter-spacing:0;
+  background:
+    radial-gradient(900px 500px at 85% -12%, #0f3329 0%, transparent 62%),
+    radial-gradient(700px 420px at 0% 108%, #0c2a22 0%, transparent 58%),
+    var(--green-900);
+}
+.metric-value,.count,.kv-row b,.nav-item .count,.metric-sub b,.pp-stats b{font-variant-numeric:tabular-nums}
+
+/* --- الشريط العلوي --- */
+.topbar{padding:10px 18px;gap:12px;background:rgba(8,24,19,.92);border-bottom:1px solid var(--line-soft)}
+.brand-name{font-size:1rem;font-weight:700}
+.brand-sub{font-size:.7rem;color:var(--muted);letter-spacing:0}
+.logo{width:40px;height:40px;border-radius:11px;font-size:21px;background:linear-gradient(160deg,#12332a,#06120e)}
+.whoami{font-size:.78rem}
+.whoami .sub{font-size:.7rem;color:var(--muted)}
+
+/* --- أزرار: أساسي واحد + ثانوي هادي --- */
+.btn{
+  min-height:40px;padding:0 16px;border-radius:10px;font-size:.84rem;font-weight:600;
+  border:1px solid var(--line-soft);background:#0d261e;color:var(--cream);transition:.16s;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+}
+.btn:hover{background:#12332a;border-color:var(--line)}
+.btn.gold{background:var(--gold);color:#17240f;border-color:transparent}
+.btn.gold:hover{filter:brightness(1.05)}
+.btn.ghost{background:transparent;border-color:var(--line-soft);color:var(--muted)}
+.btn.ghost:hover{color:var(--cream)}
+.btn.tiny{min-height:30px;padding:0 11px;font-size:.74rem;border-radius:8px}
+.btn.danger{color:#f3d3cb;border-color:rgba(207,106,79,.4);background:rgba(207,106,79,.12)}
+.seg{background:#081914;border-color:var(--line-soft);padding:3px}
+.seg button{min-height:32px;padding:0 15px;font-size:.8rem}
+
+/* --- التخطيط والمسافات --- */
+.layout{grid-template-columns:296px 1fr;gap:16px;padding:16px 18px 36px}
+.sidebar{
+  background:rgba(10,30,24,.85);border:1px solid var(--line-soft);border-radius:var(--radius);
+  padding:16px;gap:18px;box-shadow:none;
+}
+.side-block h3{margin:0 0 10px;font-size:.72rem;letter-spacing:.3px;text-transform:none;color:var(--muted);font-weight:700}
+.nav-list{gap:2px}
+.nav-item{
+  min-height:42px;padding:8px 10px;border-radius:9px;background:transparent;border:1px solid transparent;
+  font-size:.85rem;color:var(--cream);
+}
+.nav-item:hover{background:rgba(211,176,85,.07);border-color:var(--line)}
+.nav-item .dot{width:7px;height:7px}
+.nav-item .count{font-size:.75rem;color:var(--muted)}
+
+/* --- المسرح --- */
+.stage-head h1{font-size:1.1rem;font-weight:700}
+.stage-head p{font-size:.76rem;color:var(--muted)}
+.view3d{border-color:var(--line-soft);border-radius:var(--radius);min-height:540px;
+  background:radial-gradient(700px 400px at 50% 0%, #0d2c23, #05110d 72%)}
+.legend{background:rgba(6,18,14,.78);border-color:var(--line-soft);font-size:.7rem;padding:6px 10px}
+
+/* --- الكروت والأرقام --- */
+.metrics-grid{gap:12px;margin:0}
+.metric-card{
+  background:var(--card);border:1px solid var(--line-soft);border-radius:12px;padding:14px 16px 13px;
+  display:flex;flex-direction:column;gap:2px;
+}
+.metric-card::after{height:2px;background:var(--gold);opacity:.5}
+.metric-value{font-size:1.45rem;font-weight:700;letter-spacing:0;line-height:1.25}
+.metric-label{margin-top:2px;font-size:.76rem;color:var(--gold-soft);font-weight:600}
+.metric-sub{margin-top:4px;font-size:.72rem;color:var(--muted);line-height:1.55}
+
+/* --- الأقسام والصفوف --- */
+.drawer-body{padding:16px 18px 36px;gap:14px}
+.section{gap:8px}
+.section h4{margin:0;font-size:.74rem;letter-spacing:0;color:var(--muted);font-weight:700}
+.kv{gap:0}
+.kv-row{padding:9px 0;border-bottom:1px solid var(--line-soft);align-items:baseline}
+.kv-row:last-child{border-bottom:0}
+.kv-row span{color:var(--muted);font-size:.82rem}
+.kv-row b{font-weight:600;font-size:.86rem}
+.note{font-size:.76rem;color:var(--muted);line-height:1.65;background:rgba(255,255,255,.02);
+  border:1px solid var(--line-soft);border-radius:10px;padding:10px 12px}
+
+/* --- الحقول --- */
+.field label{font-size:.76rem;color:var(--muted);font-weight:600}
+.field input,.field select,.field textarea{
+  min-height:42px;border-radius:10px;border:1px solid var(--line-soft);background:#081914;
+  color:var(--cream);padding:0 12px;font-size:.88rem;
+}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(211,176,85,.12)}
+.form-actions{gap:8px}
+.form-row{gap:10px}
+
+/* --- الهوية داخل لوحة 2D: رمادي هادي + نقطة الحالة بس --- */
+.person-chip{min-height:38px;border-radius:10px;border:1px solid var(--line-soft);background:#0a1e18;font-size:.82rem}
+.person-chip .av{background:#12332a !important;color:var(--gold-soft) !important;width:22px;height:22px}
+.zone{border-color:var(--line-soft);background:var(--card);border-radius:12px;padding:14px}
+.zone-head{font-size:.86rem}
+.zone-head .count{font-size:.72rem}
+.zone.room{background:#0b211a}
+
+/* --- صفحة الموظف --- */
+.pp-wrap{padding:16px 16px 44px}
+.pp-head{background:var(--card);border-color:var(--line-soft);border-radius:14px;padding:16px;box-shadow:none}
+.pp-card{background:var(--card);border-color:var(--line-soft);border-radius:12px}
+
+/* --- الموبايل: نظرة واحدة، مسافات مظبوطة --- */
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr;padding:12px;gap:14px}
+  .topbar{padding:10px 12px;gap:8px}
+  .topbar-actions{gap:6px;width:100%}
+  .btn{min-height:42px;padding:0 13px;font-size:.82rem}
+  #officeCanvas{height:clamp(360px,52vh,560px)}
+  .view3d{min-height:380px}
+  .drawer{width:100%}
+  .metrics-grid{grid-template-columns:1fr 1fr;gap:10px}
+  .metric-value{font-size:1.2rem}
+  .metric-card{padding:12px 12px 11px}
+  .stage-head h1{font-size:1.02rem}
+  .plan{grid-template-columns:1fr}
+  .zone{padding:12px}
+}
+@media (max-width:520px){
+  .whoami{display:none}
+  .brand-sub{display:none}
+  .topbar-actions .btn{flex:1 1 auto}
+  .metrics-grid{gap:8px}
+  .metric-label{font-size:.72rem}
+  .metric-sub{font-size:.68rem}
+}
+
+/* --- محاذاة الصفوف والقوايم على شبكة واحدة --- */
+.kv-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;padding:10px 0;
+  border-bottom:1px solid var(--line-soft);font-size:.84rem;line-height:1.6}
+.kv-row:last-child{border-bottom:0}
+.kv-row b,.kv-row strong{font-weight:700;color:var(--cream);min-width:0;margin-inline-start:2px}
+.kv-row span{color:var(--muted);font-size:.82rem}
+.kv-row em,.kv-row i{flex:1 0 100%;font-style:normal;color:var(--muted);font-size:.74rem;line-height:1.6}
+.kv-row .chips{display:flex;flex-wrap:wrap;gap:6px}
+.list-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line-soft)}
+.list-row:last-child{border-bottom:0}
+.list-row .grow{min-width:0;flex:1}
+.list-row .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:.72rem;color:var(--muted)}
+.badge{font-size:.7rem;padding:3px 8px;border-radius:999px;border:1px solid var(--line-soft);color:var(--muted);white-space:nowrap}
+.row-actions{display:flex;gap:6px;flex:0 0 auto}
+
+/* --- الشريط العلوي: مساحة كافية ومفيش قص --- */
+.topbar{flex-wrap:nowrap;overflow:visible}
+.topbar-actions{flex-wrap:nowrap;min-width:0}
+.whoami{max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:1180px){ .whoami .sub{display:none} }
+@media (max-width:1040px){ .whoami{display:none} }
+@media (max-width:900px){ .topbar{flex-wrap:wrap} .topbar-actions{flex-wrap:wrap} }

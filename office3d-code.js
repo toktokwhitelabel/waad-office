@@ -115,33 +115,75 @@ function makeAvatar(member, color) {
   const group = new THREE.Group();
   group.userData.memberId = member.id;
 
-  const bodyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: 0.62, metalness: 0.06 });
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.55, 6, 12), bodyMat);
-  body.position.y = 0.62;
+  const skin = new THREE.MeshStandardMaterial({ color: 0xf0cfae, roughness: 0.72, metalness: 0.02 });
+  const bodyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: 0.55, metalness: 0.12, envMapIntensity: 0.7 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.5, 8, 16), bodyMat);
+  body.position.y = 0.72;
   body.castShadow = true;
   body.userData.memberId = member.id;
   body.userData.isBody = true;
   group.add(body);
 
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.25, 18, 14),
-    new THREE.MeshStandardMaterial({ color: 0xf0cfae, roughness: 0.8 })
-  );
-  head.position.y = 1.26;
+  // كتفين + دراعات
+  const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), bodyMat);
+  shoulder.scale.set(1.05, 0.62, 0.9);
+  shoulder.position.y = 1.0;
+  shoulder.castShadow = true;
+  shoulder.userData.memberId = member.id;
+  shoulder.userData.isBody = true;
+  group.add(shoulder);
+  [-1, 1].forEach((side) => {
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.34, 4, 10), bodyMat);
+    arm.position.set(side * 0.3, 0.8, 0.02);
+    arm.rotation.z = side * 0.16;
+    arm.castShadow = true;
+    arm.userData.memberId = member.id;
+    arm.userData.isBody = true;
+    group.add(arm);
+  });
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.225, 22, 16), skin);
+  head.position.y = 1.32;
   head.castShadow = true;
   head.userData.memberId = member.id;
   group.add(head);
 
+  const hair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.232, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.62),
+    new THREE.MeshStandardMaterial({ color: 0x241a14, roughness: 0.85 })
+  );
+  hair.position.y = 1.335;
+  hair.rotation.x = -0.16;
+  hair.userData.memberId = member.id;
+  group.add(hair);
+
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.028, 8, 20), new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.35, metalness: 0.8 }));
+  collar.rotation.x = Math.PI / 2;
+  collar.position.y = 1.12;
+  group.add(collar);
+
+  // ظل ناعم تحت الأفاتار
+  function softShadowTexture() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const x = c.getContext('2d');
+    const g = x.createRadialGradient(64, 64, 4, 64, 64, 62);
+    g.addColorStop(0, 'rgba(0,0,0,0.55)');
+    g.addColorStop(0.55, 'rgba(0,0,0,0.22)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  }
   const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.42, 20),
-    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25 })
+    new THREE.PlaneGeometry(1.05, 1.05),
+    new THREE.MeshBasicMaterial({ map: softShadowTexture(), transparent: true, opacity: 0.9, depthWrite: false })
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.012;
+  shadow.position.y = 0.013;
   group.add(shadow);
 
   const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.4, 0.5, 26),
+    new THREE.RingGeometry(0.42, 0.52, 30),
     new THREE.MeshBasicMaterial({ color: new THREE.Color(PRESENCE_COLORS[member.presence] || '#5b6b63'), transparent: true, opacity: 0.95, side: THREE.DoubleSide })
   );
   ring.rotation.x = -Math.PI / 2;
@@ -158,8 +200,8 @@ function makeAvatar(member, color) {
   group.add(hit);
 
   const firstName = (member.name || '').split(' ')[0];
-  const label = makeLabel(firstName, { fontSize: 40, worldHeight: 0.40, bg: 'rgba(8,26,20,0.88)' });
-  label.position.y = 2.08;
+  const label = makeLabel(firstName, { fontSize: 34, worldHeight: 0.26, bg: 'rgba(6,22,17,0.82)', border: 'rgba(201,162,39,0.75)' });
+  label.position.y = 1.95;
   group.add(label);
   group.userData.nameLabel = label;
 
@@ -170,7 +212,7 @@ function makeAvatar(member, color) {
     color: '#9df0cd',
     border: 'rgba(201,162,39,0.55)',
   });
-  status.position.y = 1.68;
+  status.position.y = 1.66;
   group.add(status);
   group.userData.statusLabel = status;
 
@@ -182,17 +224,56 @@ export function createOffice(container, opts = {}) {
 
   const canvas = container.querySelector('canvas') || container;
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const isPhone = Math.min(window.innerWidth, window.innerHeight) < 700;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isPhone, alpha: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isPhone ? 1.6 : 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.16;
+  if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x061a14, 46, 88);
+  scene.fog = new THREE.Fog(0x0b2b21, 46, 120);
 
-  const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 200);
-  const target = new THREE.Vector3(0, 0, 0);
-  const orbit = { theta: 0, phi: 0.74, radius: 29 };
+  // بيئة انعكاسات (سقف مضيء + أرضية داكنة) — بتخلي الزجاج والمعدن يبان فيهم عمق حقيقي
+  function makeEnvTexture() {
+    const c = document.createElement('canvas');
+    c.width = 1024; c.height = 512;
+    const x = c.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 0, 512);
+    g.addColorStop(0, '#f6faf5');
+    g.addColorStop(0.16, '#cfe3d6');
+    g.addColorStop(0.4, '#2c5a49');
+    g.addColorStop(0.62, '#123a2c');
+    g.addColorStop(1, '#061a14');
+    x.fillStyle = g; x.fillRect(0, 0, 1024, 512);
+    for (let i = 0; i < 5; i++) {
+      const lg = x.createLinearGradient(0, 8 + i * 13, 0, 44 + i * 13);
+      lg.addColorStop(0, 'rgba(255,247,225,0.9)');
+      lg.addColorStop(1, 'rgba(255,247,225,0)');
+      x.fillStyle = lg; x.fillRect(0, 8 + i * 13, 1024, 36);
+    }
+    const gg = x.createRadialGradient(512, 296, 20, 512, 296, 520);
+    gg.addColorStop(0, 'rgba(201,162,39,0.30)');
+    gg.addColorStop(1, 'rgba(201,162,39,0)');
+    x.fillStyle = gg; x.fillRect(0, 0, 1024, 512);
+    const tex = new THREE.CanvasTexture(c);
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+  const envTex = makeEnvTexture();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  const envRT = pmrem.fromEquirectangular(envTex);
+  scene.environment = envRT.texture;
+  envTex.dispose();
+  pmrem.dispose();
+
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 220);
+  const target = new THREE.Vector3(0, 0.5, 0.4);
+  const orbit = { theta: 0.08, phi: isPhone ? 0.68 : 0.645, radius: isPhone ? 26 : 21.6 };
 
   function applyCamera() {
     const r = orbit.radius;
@@ -205,40 +286,96 @@ export function createOffice(container, opts = {}) {
   }
   applyCamera();
 
-  // ---------- إضاءة ----------
-  scene.add(new THREE.HemisphereLight(0xe8f5ee, 0x0a2a1e, 1.25));
-  scene.add(new THREE.AmbientLight(0x9fe6c8, 0.18));
-  const dir = new THREE.DirectionalLight(0xfff2d0, 1.4);
-  dir.position.set(10, 20, 13);
+  // ---------- إضاءة: مفتاح دافي + هالة خضرا + ريم بارد ----------
+  scene.add(new THREE.HemisphereLight(0xf2f8ff, 0x0d2f24, 0.95));
+  scene.add(new THREE.AmbientLight(0x9fe6c8, 0.1));
+  const dir = new THREE.DirectionalLight(0xfff8ea, 2.35);
+  dir.position.set(13, 21, 15);
   dir.castShadow = true;
-  dir.shadow.mapSize.set(1024, 1024);
-  dir.shadow.camera.left = -20;
-  dir.shadow.camera.right = 20;
-  dir.shadow.camera.top = 18;
-  dir.shadow.camera.bottom = -18;
+  dir.shadow.mapSize.set(isPhone ? 1024 : 2048, isPhone ? 1024 : 2048);
+  dir.shadow.camera.left = -22;
+  dir.shadow.camera.right = 22;
+  dir.shadow.camera.top = 20;
+  dir.shadow.camera.bottom = -20;
   dir.shadow.camera.near = 1;
-  dir.shadow.camera.far = 60;
-  dir.shadow.bias = -0.0009;
+  dir.shadow.camera.far = 70;
+  dir.shadow.bias = -0.0006;
+  dir.shadow.normalBias = 0.03;
   scene.add(dir);
-  const fill = new THREE.DirectionalLight(0x8fd6b8, 0.42);
-  fill.position.set(-13, 9, -11);
-  scene.add(fill);
-  const warm = new THREE.PointLight(0xffd98a, 0.55, 40, 2);
-  warm.position.set(0, 6.5, 6);
-  scene.add(warm);
+  const rim = new THREE.DirectionalLight(0xbcdcff, 0.7);
+  rim.position.set(-16, 11, -16);
+  scene.add(rim);
+  const warmFront = new THREE.PointLight(0xffd9a0, 55, 32, 2);
+  warmFront.position.set(0, 5, 7.5);
+  scene.add(warmFront);
+  const warmBack = new THREE.PointLight(0xffd39a, 42, 30, 2);
+  warmBack.position.set(0, 5, -8);
+  scene.add(warmBack);
+  const sideGlow = new THREE.PointLight(0xbfe9d2, 26, 26, 2);
+  sideGlow.position.set(-12, 4.2, 0);
+  scene.add(sideGlow);
+  const sideGlow2 = new THREE.PointLight(0xffe2ae, 26, 26, 2);
+  sideGlow2.position.set(12, 4.2, 0);
+  scene.add(sideGlow2);
 
   // ---------- الأرضية والحوائط بالهوية ----------
+  function makeFloorMaps() {
+    const size = 512;
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    const x = c.getContext('2d');
+    x.fillStyle = '#164434'; x.fillRect(0, 0, size, size);
+    for (let i = 0; i < 2400; i++) {
+      const a = Math.random();
+      x.fillStyle = a > 0.5 ? 'rgba(255,255,255,0.022)' : 'rgba(0,0,0,0.05)';
+      x.beginPath(); x.arc(Math.random() * size, Math.random() * size, Math.random() * 2.4 + 0.4, 0, 7); x.fill();
+    }
+    x.strokeStyle = 'rgba(0,0,0,0.42)'; x.lineWidth = 4;
+    [0, size / 2].forEach((p) => {
+      x.beginPath(); x.moveTo(p, 0); x.lineTo(p, size); x.stroke();
+      x.beginPath(); x.moveTo(0, p); x.lineTo(size, p); x.stroke();
+    });
+    x.strokeStyle = 'rgba(201,162,39,0.14)'; x.lineWidth = 1.4;
+    [size / 2, size - 3].forEach((p) => {
+      x.beginPath(); x.moveTo(p, 0); x.lineTo(p, size); x.stroke();
+      x.beginPath(); x.moveTo(0, p); x.lineTo(size, p); x.stroke();
+    });
+    const map = new THREE.CanvasTexture(c);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(8, 6.5);
+    if ('colorSpace' in map) map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+
+    const rc = document.createElement('canvas'); rc.width = rc.height = 256;
+    const rx = rc.getContext('2d');
+    rx.fillStyle = '#8d8d8d'; rx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 300; i++) {
+      const v = 90 + Math.random() * 120;
+      rx.fillStyle = `rgba(${v},${v},${v},0.5)`;
+      rx.beginPath(); rx.arc(Math.random() * 256, Math.random() * 256, Math.random() * 26 + 6, 0, 7); rx.fill();
+    }
+    const rough = new THREE.CanvasTexture(rc);
+    rough.wrapS = rough.wrapT = THREE.RepeatWrapping;
+    rough.repeat.set(8, 6.5);
+    return { map, rough };
+  }
+  const floorMaps = makeFloorMaps();
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(FLOOR_W, FLOOR_D),
-    new THREE.MeshStandardMaterial({ color: GREEN_FLOOR, roughness: 0.82, metalness: 0.08 })
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: floorMaps.map,
+      roughnessMap: floorMaps.rough,
+      roughness: 0.72,
+      metalness: 0.22,
+      envMapIntensity: 0.85,
+    })
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
 
-  // خطوط ذهبية خفيفة بدل الشبكة الرمادية
   const grid = new THREE.GridHelper(FLOOR_W, 16, GOLD, 0x1c5b45);
-  grid.material.opacity = 0.12;
+  grid.material.opacity = 0.05;
   grid.material.transparent = true;
   grid.position.y = 0.004;
   scene.add(grid);
@@ -273,8 +410,9 @@ export function createOffice(container, opts = {}) {
     zones: new THREE.Group(),
     avatars: new THREE.Group(),
     props: new THREE.Group(),
+    ambience: new THREE.Group(),
   };
-  scene.add(groups.zones, groups.avatars, groups.props);
+  scene.add(groups.ambience, groups.zones, groups.avatars, groups.props);
 
   const pickables = [];
   let zoneMeshes = {};
@@ -372,6 +510,150 @@ export function createOffice(container, opts = {}) {
   }
 
   // ---------- بناء المشهد ----------
+  // ديكور المكتب: نوافذ مدينة، كوافات إضاءة، صالة، مكتبة، نباتات، لمبات معلّقة
+  function buildAmbience() {
+    const amb = groups.ambience;
+    const dark = new THREE.MeshStandardMaterial({ color: 0x0e2f24, roughness: 0.85, metalness: 0.05 });
+    const wood = new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.5, metalness: 0.05 });
+    const metal = new THREE.MeshStandardMaterial({ color: 0xb9c2bd, roughness: 0.25, metalness: 0.9, envMapIntensity: 1.3 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.28, metalness: 0.92, envMapIntensity: 1.4 });
+    const fabric = new THREE.MeshStandardMaterial({ color: 0x1d5a45, roughness: 0.96 });
+    const glow = new THREE.MeshStandardMaterial({ color: 0xfff4dc, emissive: 0xffe9bd, emissiveIntensity: 1.5, roughness: 0.6 });
+    const plantMat = new THREE.MeshStandardMaterial({ color: 0x2f7d55, roughness: 0.9 });
+    const potMat = new THREE.MeshStandardMaterial({ color: 0x8a6a3f, roughness: 0.85 });
+
+    const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, cast = false) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.rotation.set(rx, ry, rz);
+      m.castShadow = cast;
+      m.receiveShadow = true;
+      amb.add(m);
+      return m;
+    };
+    const plant = (x, z, sc = 1) => {
+      add(new THREE.CylinderGeometry(0.3 * sc, 0.22 * sc, 0.42 * sc, 14), potMat, x, 0.21 * sc, z, 0, 0, 0, true);
+      add(new THREE.SphereGeometry(0.42 * sc, 16, 12), plantMat, x, 0.72 * sc, z, 0, 0, 0, true);
+      add(new THREE.SphereGeometry(0.3 * sc, 14, 10), plantMat, x + 0.16 * sc, 1.02 * sc, z + 0.1 * sc);
+      add(new THREE.SphereGeometry(0.26 * sc, 14, 10), plantMat, x - 0.2 * sc, 0.95 * sc, z - 0.12 * sc);
+    };
+
+    // --- نوافذ بانورامية على الحائط الخلفي: مدينة بالليل ---
+    const cw = 1024, ch = 320;
+    const cityC = document.createElement('canvas'); cityC.width = cw; cityC.height = ch;
+    const cx = cityC.getContext('2d');
+    const sky = cx.createLinearGradient(0, 0, 0, ch);
+    sky.addColorStop(0, '#cfe4f4');
+    sky.addColorStop(0.45, '#a9c9df');
+    sky.addColorStop(0.75, '#8fb4cb');
+    sky.addColorStop(1, '#7ea6bd');
+    cx.fillStyle = sky; cx.fillRect(0, 0, cw, ch);
+    for (let i = 0; i < 46; i++) {
+      const bw = 14 + Math.random() * 44;
+      const bh = 40 + Math.random() * 190;
+      const bx = Math.random() * (cw - bw);
+      cx.fillStyle = 'rgba(38,62,78,0.88)';
+      cx.fillRect(bx, ch - bh, bw, bh);
+      for (let wy = ch - bh + 8; wy < ch - 8; wy += 12) {
+        for (let wx = bx + 5; wx < bx + bw - 5; wx += 9) {
+          if (Math.random() > 0.55) {
+            cx.fillStyle = Math.random() > 0.6 ? 'rgba(255,255,255,0.9)' : 'rgba(214,236,250,0.75)';
+            cx.fillRect(wx, wy, 3.4, 4.6);
+          }
+        }
+      }
+    }
+    const cityTex = new THREE.CanvasTexture(cityC);
+    if ('colorSpace' in cityTex) cityTex.colorSpace = THREE.SRGBColorSpace;
+    const cityMat = new THREE.MeshStandardMaterial({ color: 0x0a2028, emissive: 0xffffff, emissiveMap: cityTex, emissiveIntensity: 1.9, roughness: 0.35, metalness: 0.2 });
+    const winH = 1.75, winW = 27;
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), cityMat);
+    win.position.set(0, 2.05, -FLOOR_D / 2 + 0.16);
+    amb.add(win);
+    const glassPane = new THREE.Mesh(
+      new THREE.PlaneGeometry(winW, winH),
+      new THREE.MeshPhysicalMaterial({ color: 0xe8f6ff, transparent: true, opacity: 0.1, roughness: 0.04, metalness: 0, transmission: 0.8, thickness: 0.3 })
+    );
+    glassPane.position.set(0, 2.05, -FLOOR_D / 2 + 0.2);
+    amb.add(glassPane);
+    for (let i = -3; i <= 3; i++) {
+      add(new THREE.BoxGeometry(0.08, winH + 0.1, 0.12), metal, i * (winW / 7), 2.05, -FLOOR_D / 2 + 0.26);
+    }
+    add(new THREE.BoxGeometry(winW + 0.2, 0.1, 0.16), goldMat, 0, 2.95, -FLOOR_D / 2 + 0.26);
+    add(new THREE.BoxGeometry(winW + 0.2, 0.1, 0.16), goldMat, 0, 1.15, -FLOOR_D / 2 + 0.26);
+
+    // --- كوافات إضاءة على طول الحوائط ---
+    add(new THREE.BoxGeometry(FLOOR_W - 1, 0.09, 0.16), glow, 0, 3.1, -FLOOR_D / 2 + 0.35);
+    add(new THREE.BoxGeometry(0.16, 0.09, FLOOR_D - 1), glow, -FLOOR_W / 2 + 0.35, 3.1, 0);
+    add(new THREE.BoxGeometry(0.16, 0.09, FLOOR_D - 1), glow, FLOOR_W / 2 - 0.35, 3.1, 0);
+
+    // --- لوحات على الحوائط الجانبية ---
+    const artMat = new THREE.MeshStandardMaterial({ color: 0x123c2d, emissive: 0x1d6a4f, emissiveIntensity: 0.35, roughness: 0.5 });
+    [-4.5, 1.5, 6.5].forEach((z) => {
+      add(new THREE.BoxGeometry(0.1, 1.0, 1.5), artMat, -FLOOR_W / 2 + 0.2, 2.0, z);
+      add(new THREE.BoxGeometry(0.12, 1.08, 1.58), goldMat, -FLOOR_W / 2 + 0.16, 2.0, z);
+      add(new THREE.BoxGeometry(0.1, 1.0, 1.5), artMat, FLOOR_W / 2 - 0.2, 2.0, z);
+      add(new THREE.BoxGeometry(0.12, 1.08, 1.58), goldMat, FLOOR_W / 2 - 0.16, 2.0, z);
+    });
+
+    // --- صالة استراحة: كنبة + طربيزة + أباجورة ---
+    const lx = -12.6, lz = 6.2;
+    add(new THREE.PlaneGeometry(5.0, 3.4), new THREE.MeshStandardMaterial({ color: 0x0a2a20, roughness: 1 }), lx, 0.016, lz, -Math.PI / 2, 0, 0);
+    add(new THREE.BoxGeometry(3.2, 0.42, 1.05), fabric, lx, 0.34, lz - 0.6, 0, 0, 0, true);
+    add(new THREE.BoxGeometry(3.2, 0.72, 0.22), fabric, lx, 0.78, lz - 1.06, 0, 0, 0, true);
+    add(new THREE.BoxGeometry(0.24, 0.6, 1.05), fabric, lx - 1.6, 0.52, lz - 0.6);
+    add(new THREE.BoxGeometry(0.24, 0.6, 1.05), fabric, lx + 1.6, 0.52, lz - 0.6);
+    add(new THREE.BoxGeometry(1.5, 0.09, 0.85), wood, lx, 0.42, lz + 0.7, 0, 0, 0, true);
+    [-0.62, 0.62].forEach((dx) => add(new THREE.BoxGeometry(0.08, 0.42, 0.08), metal, lx + dx, 0.21, lz + 0.7));
+    add(new THREE.CylinderGeometry(0.035, 0.035, 1.7, 8), metal, lx + 2.35, 0.85, lz + 0.9);
+    add(new THREE.CylinderGeometry(0.3, 0.24, 0.34, 16), glow, lx + 2.35, 1.78, lz + 0.9);
+    add(new THREE.CylinderGeometry(0.34, 0.34, 0.03, 16), metal, lx + 2.35, 0.02, lz + 0.9);
+
+    // --- مكتبة على الحيطة اليمين ---
+    const bx = FLOOR_W / 2 - 0.9, bz = -5.2;
+    add(new THREE.BoxGeometry(0.6, 2.2, 2.6), dark, bx, 1.1, bz, 0, 0, 0, true);
+    const bookColors = [0x8f6b2f, 0x2f6f9e, 0x9e4b3a, 0x3f7a5c, 0xb08a4a, 0x6a5aa0];
+    [0.45, 0.95, 1.45, 1.95].forEach((by, si) => {
+      add(new THREE.BoxGeometry(0.52, 0.04, 2.44), wood, bx, by, bz);
+      for (let k = 0; k < 9; k++) {
+        const bh = 0.26 + Math.random() * 0.12;
+        const bmat = new THREE.MeshStandardMaterial({ color: bookColors[(k + si) % bookColors.length], roughness: 0.8 });
+        add(new THREE.BoxGeometry(0.34, bh, 0.13), bmat, bx, by + bh / 2 + 0.03, bz - 1.05 + k * 0.24);
+      }
+    });
+
+    // --- مبرّد مياه ---
+    add(new THREE.BoxGeometry(0.5, 1.0, 0.5), new THREE.MeshStandardMaterial({ color: 0xdfe7e3, roughness: 0.5, metalness: 0.2 }), -FLOOR_W / 2 + 1.2, 0.5, 2.4, 0, 0, 0, true);
+    add(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 16), new THREE.MeshStandardMaterial({ color: 0x9ed8f0, transparent: true, opacity: 0.75, roughness: 0.2, metalness: 0.1 }), -FLOOR_W / 2 + 1.2, 1.25, 2.4);
+
+    // --- نباتات في الأركان ---
+    plant(-FLOOR_W / 2 + 1.4, -FLOOR_D / 2 + 1.6, 1.15);
+    plant(FLOOR_W / 2 - 1.5, -FLOOR_D / 2 + 1.6, 1.15);
+    plant(FLOOR_W / 2 - 1.4, FLOOR_D / 2 - 1.6, 1.0);
+    plant(-FLOOR_W / 2 + 1.5, FLOOR_D / 2 - 1.5, 1.0);
+
+    // --- مدخل واستقبال: سجادة وممر ذهبي وكراسي انتظار ---
+    const L0 = layoutOf();
+    add(new THREE.PlaneGeometry(3.2, 1.5), new THREE.MeshStandardMaterial({ color: 0x0c2b22, roughness: 1 }), 0, 0.018, L0.reception.z + 2.6);
+    add(new THREE.PlaneGeometry(0.9, 6.0), new THREE.MeshStandardMaterial({ color: 0x123c2d, roughness: 0.9 }), 0, 0.017, L0.reception.z + 5.4);
+    [-1.05, 1.05].forEach((dx) => {
+      add(new THREE.BoxGeometry(0.62, 0.09, 0.62), fabric, dx, 0.44, L0.reception.z + 3.1, 0, 0, 0, true);
+      add(new THREE.BoxGeometry(0.62, 0.42, 0.1), fabric, dx, 0.66, L0.reception.z + 3.4);
+      add(new THREE.BoxGeometry(0.07, 0.42, 0.07), metal, dx - 0.24, 0.21, L0.reception.z + 3.1);
+      add(new THREE.BoxGeometry(0.07, 0.42, 0.07), metal, dx + 0.24, 0.21, L0.reception.z + 3.1);
+    });
+
+    // --- لمبة معلّقة فوق كل قسم ---
+    if (state && state.departments) {
+      state.departments.forEach((dept) => {
+        const lz2 = dept.z + ZONE_D / 2 - 0.5;
+        add(new THREE.CylinderGeometry(0.012, 0.012, 1.0, 6), metal, dept.x, 2.75, lz2);
+        add(new THREE.ConeGeometry(0.3, 0.26, 18, 1, true), goldMat, dept.x, 2.24, lz2);
+        add(new THREE.SphereGeometry(0.12, 12, 10), glow, dept.x, 2.16, lz2);
+      });
+    }
+  }
+
   function buildZones() {
     state.departments.forEach((dept) => {
       const g = new THREE.Group();
@@ -379,7 +661,7 @@ export function createOffice(container, opts = {}) {
 
       const pad = new THREE.Mesh(
         new THREE.PlaneGeometry(ZONE_W, ZONE_D),
-        new THREE.MeshStandardMaterial({ color: new THREE.Color(dept.color), transparent: true, opacity: 0.24, roughness: 1 })
+        new THREE.MeshStandardMaterial({ color: 0x123c2e, transparent: true, opacity: 0.5, roughness: 1 })
       );
       pad.rotation.x = -Math.PI / 2;
       pad.position.y = 0.012;
@@ -390,27 +672,27 @@ export function createOffice(container, opts = {}) {
 
       const border = new THREE.LineSegments(
         new THREE.EdgesGeometry(new THREE.PlaneGeometry(ZONE_W, ZONE_D)),
-        new THREE.LineBasicMaterial({ color: new THREE.Color(dept.color), transparent: true, opacity: 0.8 })
+        new THREE.LineBasicMaterial({ color: GOLD, transparent: true, opacity: 0.35 })
       );
       border.rotation.x = -Math.PI / 2;
       border.position.y = 0.02;
       g.add(border);
 
-      const sign = makeLabel(dept.name, { fontSize: 46, worldHeight: 0.66, border: dept.color, bg: 'rgba(7,24,18,0.94)' });
-      sign.position.set(0, 2.35, -ZONE_D / 2 + 0.2);
+      const sign = makeLabel(dept.name, { fontSize: 40, worldHeight: 0.44, border: 'rgba(201,162,39,0.85)', bg: 'rgba(6,22,17,0.92)' });
+      sign.position.set(0, 2.02, -ZONE_D / 2 + 0.2);
       g.add(sign);
 
       const post = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.045, 0.045, 2.05, 8),
+        new THREE.CylinderGeometry(0.04, 0.04, 1.75, 8),
         new THREE.MeshStandardMaterial({ color: 0x1b5a44, roughness: 0.7 })
       );
-      post.position.set(0, 1.02, -ZONE_D / 2 + 0.2);
+      post.position.set(0, 0.87, -ZONE_D / 2 + 0.2);
       g.add(post);
 
       const deskMat = new THREE.MeshStandardMaterial({ color: 0x1a4c3a, roughness: 0.65 });
       const screenMat = new THREE.MeshStandardMaterial({ color: 0x0d2b23, roughness: 0.4, metalness: 0.3 });
       [-1.35, 1.35].forEach((dx) => {
-        const desk = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.09, 0.62), deskMat);
+        const desk = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.1, 0.72), deskMat);
         desk.position.set(dx, 0.44, -1.05);
         desk.castShadow = true;
         desk.receiveShadow = true;
@@ -421,11 +703,34 @@ export function createOffice(container, opts = {}) {
           leg.position.set(dx + lx, 0.22, -1.05);
           g.add(leg);
         });
-        const monitor = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.3, 0.03), screenMat);
-        monitor.position.set(dx, 0.66, -1.22);
+        const monitor = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.32, 0.03), screenMat);
+        monitor.position.set(dx, 0.68, -1.22);
         monitor.rotation.x = -0.12;
         g.add(monitor);
+        const monitorGlow = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.44, 0.26),
+          new THREE.MeshStandardMaterial({ color: 0x0e3b2c, emissive: 0x2f9d78, emissiveIntensity: 0.85, roughness: 0.4 })
+        );
+        monitorGlow.position.set(dx, 0.68, -1.2);
+        monitorGlow.rotation.x = -0.12;
+        g.add(monitorGlow);
+        const chair = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.44), new THREE.MeshStandardMaterial({ color: 0x14483a, roughness: 0.9 }));
+        chair.position.set(dx, 0.42, -0.62);
+        chair.castShadow = true;
+        g.add(chair);
+        const chairBack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.07), new THREE.MeshStandardMaterial({ color: 0x14483a, roughness: 0.9 }));
+        chairBack.position.set(dx, 0.6, -0.4);
+        chairBack.castShadow = true;
+        g.add(chairBack);
       });
+
+      const stripe = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.9, 0.06),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(dept.color), transparent: true, opacity: 0.9 })
+      );
+      stripe.rotation.x = -Math.PI / 2;
+      stripe.position.set(0, 0.026, -ZONE_D / 2 + 0.42);
+      g.add(stripe);
 
       groups.zones.add(g);
       zoneMeshes[dept.id] = g;
@@ -673,10 +978,16 @@ export function createOffice(container, opts = {}) {
 
     const counterTop = new THREE.Mesh(
       new THREE.BoxGeometry(3.5, 0.07, 0.75),
-      new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.35, metalness: 0.5 })
+      new THREE.MeshStandardMaterial({ color: 0x1c5341, roughness: 0.45, metalness: 0.35 })
     );
     counterTop.position.set(0, 0.98, -0.9);
     rec.add(counterTop);
+    const counterEdge = new THREE.Mesh(
+      new THREE.BoxGeometry(3.3, 0.03, 0.1),
+      new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.3, metalness: 0.9 })
+    );
+    counterEdge.position.set(0, 1.0, -0.53);
+    rec.add(counterEdge);
 
     const logo = makeScreenMesh(3.0, 1.5, (ctx, w, h) => {
       const m = Math.min(w, h) * 0.52;
@@ -801,7 +1112,7 @@ export function createOffice(container, opts = {}) {
     av.userData.member = member;
 
     av.traverse((n) => {
-      if (n.isMesh && n.userData && n.userData.isBody) n.material.color.set(deptColor);
+      if (n.isMesh && n.userData && n.userData.isBody) n.material.color.set(0x1d6450);
     });
 
     if (av.userData.mode === 'desk') {
@@ -823,6 +1134,21 @@ export function createOffice(container, opts = {}) {
     buildMeetingRoom();
     buildNumbersScreen();
     buildReception();
+    while (groups.ambience.children.length) {
+      const c = groups.ambience.children.pop();
+      c.traverse?.((n) => {
+        if (n.geometry) n.geometry.dispose();
+        if (n.material) {
+          const mats = Array.isArray(n.material) ? n.material : [n.material];
+          mats.forEach((m) => {
+            if (m.map) m.map.dispose();
+            if (m.emissiveMap) m.emissiveMap.dispose();
+            m.dispose();
+          });
+        }
+      });
+    }
+    buildAmbience();
 
     const seen = new Set();
     state.departments.forEach((dept) => {
@@ -1145,10 +1471,10 @@ export function createOffice(container, opts = {}) {
       }
     },
     resetView() {
-      target.set(0, 0, 0);
-      orbit.theta = 0;
-      orbit.phi = 0.74;
-      orbit.radius = 29;
+      target.set(0, 0.5, 0.4);
+      orbit.theta = 0.08;
+      orbit.phi = isPhone ? 0.68 : 0.645;
+      orbit.radius = isPhone ? 26 : 21.6;
       applyCamera();
     },
     dispose() {
