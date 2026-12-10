@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b2b22">
-<title>المكتب الافتراضي — شركة الوعد</title>
+<title>شركة الوعد</title>
+<meta name="description" content="شركة الوعد — إدارة الشركة">
 <link rel="stylesheet" href="styles.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230b2b22'/><text x='32' y='45' font-size='38' text-anchor='middle' fill='%23c9a227' font-family='system-ui'>و</text></svg>">
 </head>
 <body>
 
-
 <!-- شاشة الدخول -->
 <section class="auth" id="authScreen" hidden>
   <div class="auth-card">
-    <div class="auth-brand"><div class="logo">و</div><div><div class="brand-name">شركة الوعد</div><div class="brand-sub">المكتب الافتراضي — إدارة الشركة</div></div></div>
+    <div class="auth-brand"><div class="logo">و</div><div><div class="brand-name">شركة الوعد</div><div class="brand-sub">إدارة الشركة</div></div></div>
     <h2 id="authTitle">تسجيل الدخول</h2>
     <form id="authForm">
       <div class="field"><label>الإيميل</label><input id="authEmail" type="email" autocomplete="username" required></div>
@@ -28,11 +28,10 @@
   </div>
 </section>
 
-
 <!-- التطبيق -->
 <div id="appRoot" hidden>
   <header class="topbar">
-    <div class="brand"><div class="logo">و</div><div class="brand-text"><div class="brand-name">شركة الوعد</div><div class="brand-sub">المكتب الافتراضي — إدارة الشركة</div></div></div>
+    <div class="brand"><div class="logo">و</div><div class="brand-text"><div class="brand-name">شركة الوعد</div><div class="brand-sub">إدارة الشركة</div></div></div>
     <div class="topbar-actions">
       <div class="seg" id="viewToggle" role="group" aria-label="طريقة العرض"><button type="button" data-view="3d" class="active">3D</button><button type="button" data-view="2d">2D</button></div>
       <span class="whoami"><b id="whoami"></b><span class="sub" id="roleNote"></span></span>
@@ -41,9 +40,7 @@
     </div>
   </header>
 
-
   <div class="demo-banner" id="demoBanner" hidden><span id="demoBannerText"></span><button type="button" class="btn tiny" id="btnClearDemo">امسح البيانات التجريبية</button></div>
-
 
   <main class="layout">
     <aside class="sidebar" id="sidebar"></aside>
@@ -60,11 +57,9 @@
   </main>
 </div>
 
-
 <div class="drawer-scrim" id="scrim" hidden></div>
 <aside class="drawer" id="drawer" hidden aria-live="polite"></aside>
 <div class="toast-wrap" id="toastWrap"></div>
-
 
 <script type="module" src="app.js"></script>
 </body>
