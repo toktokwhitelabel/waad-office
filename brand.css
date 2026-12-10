@@ -28,6 +28,9 @@ body { background: var(--waad-bg); color: var(--waad-text); }
 .btn.gold { background: var(--waad-gold); color: #08150f; }
 .btn.gold:hover { background: var(--waad-gold-soft); }
 
+/* درج أوسع للمستندات */
+.drawer.doc-wide { width: min(820px, 100%); }
+
 /* ---------- مستند العرض / الفاتورة ---------- */
 .doc-print {
   background: var(--waad-doc-bg);
