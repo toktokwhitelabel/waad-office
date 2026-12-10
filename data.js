@@ -24,6 +24,7 @@ export const COLLECTIONS = {
   handoffs: 'office_handoffs',
   leads: 'office_leads',
   quotes: 'office_quotes',
+  contracts: 'office_contracts',
   invoices: 'office_invoices',
   invites: 'office_invites',
 };
@@ -131,7 +132,7 @@ export async function createMemberDoc(user, name, extra = {}) {
 
 // ---------- تحميل البيانات ----------
 export function subscribeOffice(cb, opts) {
-  const state = { members: [], departments: [], projects: [], tasks: [], handoffs: [], leads: [], quotes: [], invoices: [], invites: [], profile: null, layout: DEFAULT_LAYOUT };
+  const state = { members: [], departments: [], projects: [], tasks: [], handoffs: [], leads: [], quotes: [], invoices: [], contracts: [], invites: [], profile: null, layout: DEFAULT_LAYOUT };
   const unsubs = [];
   const emit = () => cb(JSON.parse(JSON.stringify(state)));
   const scoped = opts && opts.memberOnly;
@@ -155,7 +156,7 @@ export function subscribeOffice(cb, opts) {
 }
 
 // ---------- كتابة الفروق ----------
-const COLL_KEYS = ['members', 'departments', 'projects', 'tasks', 'handoffs', 'leads', 'quotes', 'invoices', 'invites'];
+const COLL_KEYS = ['members', 'departments', 'projects', 'tasks', 'handoffs', 'leads', 'quotes', 'invoices', 'contracts', 'invites'];
 const strip = (obj) => { const o = { ...obj }; delete o.id; return o; };
 
 export async function persistDiff(prev, next) {
