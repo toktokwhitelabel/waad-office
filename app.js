@@ -6,7 +6,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
-let S = { members: [], departments: [], projects: [], tasks: [], handoffs: [], leads: [], quotes: [], invoices: [], contracts: [], invites: [], layout: DB.DEFAULT_LAYOUTS };
+let S = { members: [], departments: [], projects: [], tasks: [], handoffs: [], leads: [], quotes: [], invoices: [], requests: [], contracts: [], invites: [], layout: DB.DEFAULT_LAYOUTS };
 let ME = null;
 let snapshot = null;
 let unsub = null;
@@ -1788,6 +1788,7 @@ function renderPersonPage(id) {
           <div><b>${late.length}</b><span>متأخر</span></div>
           <div><b>${done.length}</b><span>خلص</span></div>
         </div>
+        <div class="pp-talk">${talkButton(m)}</div>
       </header>
 
       <div class="pp-grid">
@@ -1814,6 +1815,8 @@ function renderPersonPage(id) {
     </div>`;
   host.hidden = false;
   document.body.classList.add('page-open');
+  const talkBtn = $('[data-talk]', host);
+  if (talkBtn) talkBtn.addEventListener('click', () => openTalk(talkBtn.dataset.talk));
   const back = $('#ppBack', host);
   if (back) back.addEventListener('click', (ev) => { ev.preventDefault(); location.hash = ''; });
   $$('[data-pp-task]', host).forEach((el) => el.addEventListener('click', () => openTaskEditor(el.dataset.ppTask)));
@@ -1914,6 +1917,67 @@ function openLiveWork() {
     <p class="note">${esc(feedStamp())}<br>البنود دي بتتقرا من data/workfeed.json — مش مكتوبة بالإيد جوه التطبيق، ومفيش ليها تسليم أو تعديل هنا.</p>
     ${cards}
   `, { wide: true, after(root) { $$('[data-live]', root).forEach((b) => b.addEventListener('click', () => openLiveTask(b.dataset.live))); } });
+}
+
+// ---------------- كلّمه: طلب لموظف وخيط الرد ----------------
+const CONNECTED_EMPLOYEES = { 'u-ahmed': 1, 'u-sara': 1, 'u-mahmoud': 1, 'u-nour': 1 };
+const isConnectedEmployee = (m) => !!m && !!CONNECTED_EMPLOYEES[m.id];
+const requestsOf = (memberId) => (S.requests || []).filter((r) => r.memberId === memberId)
+  .slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+
+function talkButton(m) {
+  if (!m) return '';
+  if (!isConnectedEmployee(m)) return '<button type="button" class="btn ghost" disabled>مش موصّل بوكيل لسه</button>';
+  return `<button type="button" class="btn gold" data-talk="${esc(m.id)}">كلّمه</button>`;
+}
+
+function openTalk(memberId) {
+  const m = memberById(memberId);
+  if (!m) return;
+  const list = requestsOf(m.id);
+  const rows = list.length
+    ? list.map((r) => `<div class="talk-item">
+        <div class="talk-meta"><span class="badge">${esc(r.status || 'مستلم')}</span><span>${esc(fmtDateTime(r.createdAt))}</span></div>
+        <p class="talk-text">${esc(r.text)}</p>
+        ${r.reply ? `<div class="talk-reply"><b>الرد</b><p>${esc(r.reply)}</p></div>` : '<p class="talk-pending">اتسجل، والتوصيل لسه مش متفعّل.</p>'}
+      </div>`).join('')
+    : '<p class="empty">مفيش طلبات لسه — اكتب أول طلب.</p>';
+
+  openDrawer(`كلّم ${(m.name || '').split(' ')[0]}`, 'الطلب بيتسجل باسمه وحالته بتتغير لحد ما الرد يوصل', `
+    <div class="field"><label>اطلب منه شغل</label><textarea id="talkText" rows="3" placeholder="مثال: راجع شاشة التقارير قبل بكرة الصبح"></textarea></div>
+    <div class="form-actions"><button type="button" class="btn gold" id="talkSend">سجّل الطلب</button><button type="button" class="btn ghost" id="talkBack">رجوع</button></div>
+    <div class="section"><h4>الطلبات والردود</h4><div class="talk-list">${rows}</div></div>
+    <p class="note">الطلب بيتحفظ في Firestore في مجموعة office_requests بحالة «مستلم». الرد بيظهر هنا أول ما يوصل من الوكيل — مفيش رد مزيف، والطلب اللي لسه مالوش قارئ مكتوب عليه إن التوصيل مش متفعّل.</p>
+  `, {
+    after(root) {
+      $('#talkBack', root).addEventListener('click', () => openPerson(m.id));
+      $('#talkSend', root).addEventListener('click', async () => {
+        const text = $('#talkText', root).value.trim();
+        if (!text) return toast('اكتب الطلب الأول');
+        const now = new Date().toISOString();
+        S.requests.push({
+          id: DB.uid('req'),
+          memberId: m.id,
+          memberName: m.name,
+          departmentId: m.departmentId || '',
+          text,
+          status: 'مستلم',
+          connected: isConnectedEmployee(m),
+          createdBy: (ME && (ME.email || ME.id)) || '',
+          createdAt: now,
+          updatedAt: now,
+          agentId: null,
+          reply: null,
+          repliedAt: null,
+          thread: [{ role: 'user', text, at: now }],
+        });
+        await persist();
+        renderAll();
+        toast('اتسجل الطلب');
+        openTalk(m.id);
+      });
+    },
+  });
 }
 
 // ---------------- شاشة النهاردة: أهم ٣ قرارات + أرقام الشهر ----------------

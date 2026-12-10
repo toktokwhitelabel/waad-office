@@ -587,3 +587,12 @@ body{
 .metric-card.is-link{text-align:start;cursor:pointer;transition:.15s;position:relative;width:100%}
 .metric-card.is-link:hover{border-color:var(--line);background:#0d261e}
 .metric-card .metric-open{position:absolute;inset-block-end:9px;inset-inline-end:14px;font-size:.68rem;color:var(--gold);opacity:.85}
+.pp-talk{display:flex;align-items:center;gap:8px}
+.talk-list{display:flex;flex-direction:column;gap:10px}
+.talk-item{background:#081914;border:1px solid var(--line-soft);border-radius:11px;padding:12px}
+.talk-meta{display:flex;align-items:center;gap:8px;font-size:.7rem;color:var(--muted);margin-bottom:6px}
+.talk-text{margin:0;font-size:.86rem;line-height:1.65}
+.talk-reply{margin-top:10px;padding:10px 12px;border-inline-start:2px solid var(--gold);background:rgba(211,176,85,.06);border-radius:8px}
+.talk-reply b{display:block;font-size:.72rem;color:var(--gold-soft);margin-bottom:3px}
+.talk-reply p{margin:0;font-size:.84rem;line-height:1.6}
+.talk-pending{margin:8px 0 0;font-size:.74rem;color:var(--muted)}

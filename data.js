@@ -26,6 +26,7 @@ export const COLLECTIONS = {
   quotes: 'office_quotes',
   contracts: 'office_contracts',
   invoices: 'office_invoices',
+  requests: 'office_requests',
   invites: 'office_invites',
 };
 const META_DOC = ['office_meta', 'config'];
