@@ -1,5 +1,5 @@
 // app.js — شركة الوعد (Firebase Auth + Firestore)
-import * as DB from './data.js?v=20261210g';
+import * as DB from './data.js?v=20261210h';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -244,6 +244,7 @@ function renderSidebar() {
       <button type="button" class="nav-item" data-open="projects"><span class="dot" style="background:#8a7cf6"></span><span>المشاريع</span><span class="count">${S.projects.length}</span></button>
       ${canSeeLeads() ? `<button type="button" class="nav-item" data-open="leads"><span class="dot" style="background:#d9834a"></span><span>العملاء المحتملون</span><span class="count">${S.leads.length}</span></button>` : ''}
       ${canSeeLeads() ? `<button type="button" class="nav-item" data-open="docs"><span class="dot" style="background:#c9a227"></span><span>العروض والفواتير</span><span class="count">${(S.quotes || []).length + (S.invoices || []).length}</span></button>` : ''}
+      <button type="button" class="nav-item" data-open="week"><span class="dot" style="background:#37d39b"></span><span>تقرير الأسبوع</span><span class="count">أرقام</span></button>
       <button type="button" class="nav-item" data-open="profile"><span class="dot" style="background:#c9a227"></span><span>بروفايل الشركة</span><span class="count">والإيميل</span></button>
       ${isOwner() ? `<button type="button" class="nav-item" data-open="settings"><span class="dot" style="background:#9db3a9"></span><span>الإعدادات</span><span class="count">المالك</span></button>` : ''}
     </div></div>
@@ -263,6 +264,7 @@ function renderSidebar() {
     if (w === 'leads') openLeads();
     if (w === 'docs') openDocs();
     if (w === 'profile') openProfile();
+    if (w === 'week') openWeek();
     if (w === 'settings') openSettings();
   }));
 }
@@ -1016,6 +1018,58 @@ function openContractView(id) {
     $('#cEdit', root).addEventListener('click', () => openContractForm(c.id));
     $('#cBack2', root).addEventListener('click', openDocs);
   } });
+}
+
+// ---------------- تقرير الأسبوع ----------------
+function openWeek() {
+  const today = todayISO();
+  const start = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
+  const tasks = S.tasks || [];
+  const open = tasks.filter((t) => t.status !== 'done');
+  const overdue = open.filter((t) => t.due && t.due < today);
+  const thisWeek = open.filter((t) => t.due && t.due >= start && t.due <= today);
+  const nextWeek = open.filter((t) => t.due && t.due > today && t.due <= new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
+  const done = tasks.filter((t) => t.status === 'done');
+  const byOwner = S.members.map((m) => ({ m, n: open.filter((t) => t.ownerId === m.id).length, late: overdue.filter((t) => t.ownerId === m.id).length })).filter((x) => x.n).sort((a, b) => b.n - a.n);
+  const stages = ['جديد', 'كلمناه', 'عرض سعر', 'اتفقنا', 'مرفوض'];
+  const leadsOpen = (S.leads || []).filter((l) => l.stage !== 'مرفوض' && l.stage !== 'اتفقنا');
+  const invs = S.invoices || [];
+  const sum = (k) => invs.filter((i) => invoiceState(i).key === k).reduce((a, i) => a + docTotal(i), 0);
+  const quotes = (S.quotes || []);
+  openDrawer('تقرير الأسبوع', `${fmtDate(start)} — ${fmtDate(today)}`, `
+    <div class="doc-print">
+      <div class="doc-head">
+        <div class="doc-brandbox"><img class="doc-lockup" src="${esc(WAAD.lockup)}" alt="شركة الوعد — AL WAAD TECHNOLOGY">
+          <div class="doc-brand-sub">${esc(WAAD.address)} · ${esc(WAAD.email)} · ${esc(WAAD.site)}</div></div>
+        <div class="doc-num"><div class="doc-kind">تقرير أسبوعي</div><div class="doc-date">${fmtDate(start)} — ${fmtDate(today)}</div></div>
+      </div>
+      <div class="doc-label">المهام</div>
+      <table class="doc-table"><tbody>
+        <tr><td>مهام مفتوحة</td><td>${open.length}</td><td>مهام خلصت</td><td>${done.length}</td></tr>
+        <tr><td>متأخرة عن الاستحقاق</td><td>${overdue.length}</td><td>مستحقة خلال الأسبوع الجاي</td><td>${nextWeek.length}</td></tr>
+      </tbody></table>
+      <div class="doc-label">توزيع المهام المفتوحة على المسؤولين</div>
+      <table class="doc-table"><thead><tr><th>المسؤول</th><th>مهام مفتوحة</th><th>منها متأخرة</th></tr></thead><tbody>
+        ${byOwner.map((x) => `<tr><td>${esc(x.m.name)}${x.m.title ? ' — ' + esc(x.m.title) : ''}</td><td>${x.n}</td><td>${x.late}</td></tr>`).join('') || '<tr><td colspan="3">مفيش مهام</td></tr>'}
+      </tbody></table>
+      <div class="doc-label">العملاء</div>
+      <table class="doc-table"><tbody>
+        ${stages.map((st) => `<tr><td>${esc(st)}</td><td>${(S.leads || []).filter((l) => l.stage === st).length}</td></tr>`).join('')}
+        <tr><td>فرص مفتوحة (قيمة)</td><td>${esc(money(leadsOpen.reduce((a, l) => a + (Number(l.value) || 0), 0)))}</td></tr>
+      </tbody></table>
+      <div class="doc-label">الفلوس</div>
+      <table class="doc-table"><tbody>
+        <tr><td>عروض أسعار</td><td>${quotes.length} · ${esc(money(quotes.reduce((a, q) => a + docTotal(q), 0)))}</td></tr>
+        <tr><td>فواتير مستحقة</td><td>${esc(money(sum('due')))}</td></tr>
+        <tr><td>فواتير مدفوعة</td><td>${esc(money(sum('paid')))}</td></tr>
+        <tr><td>فواتير متأخرة</td><td>${esc(money(sum('late')))}</td></tr>
+        <tr><td>اتفاقيات</td><td>${(S.contracts || []).length}</td></tr>
+      </tbody></table>
+      ${overdue.length ? `<div class="doc-label">أقرب مهام متأخرة</div><ul class="doc-list">${overdue.slice(0, 8).map((t) => `<li>${esc(t.title)} — ${esc((memberById(t.ownerId) || {}).name || 'من غير مسؤول')} · ${esc(fmtDate(t.due))}</li>`).join('')}</ul>` : ''}
+      <div class="doc-foot">${esc(WAAD.name)} — ${esc(WAAD.sub)} · ${esc(WAAD.email)} · ${esc(WAAD.site)} · التقرير محسوب من بيانات المكتب لحظة الطباعة</div>
+    </div>
+    <div class="form-actions"><button type="button" class="btn gold" id="wPrint">طباعة / PDF</button></div>
+  `, { wide: true, after(root) { $('#wPrint', root).addEventListener('click', () => window.print()); } });
 }
 
 // ---------------- الإعدادات ----------------
