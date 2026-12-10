@@ -1,0 +1,76 @@
+/* ============================================================
+   هوية «شركة الوعد» — كل ألوان الهوية في الملف ده بس.
+   لما الهوية الجديدة تجهز: بدّل قيم المتغيرات تحت، مفيش حاجة تانية تتغير.
+   ============================================================ */
+:root {
+  --waad-bg: #071a14;
+  --waad-bg-2: #0b2b22;
+  --waad-surface: #0f352a;
+  --waad-surface-2: #123f31;
+  --waad-gold: #c9a227;
+  --waad-gold-soft: #e2b04a;
+  --waad-green: #37d39b;
+  --waad-text: #e8f2ec;
+  --waad-text-dim: #9db3a9;
+  --waad-line: rgba(201, 162, 39, 0.28);
+  --waad-danger: #e2604a;
+  --waad-doc-bg: #ffffff;
+  --waad-doc-text: #12211b;
+  --waad-doc-line: #d8e2dc;
+  --waad-doc-dim: #5b6b63;
+}
+
+/* تطبيق الهوية على العناصر الأساسية */
+body { background: var(--waad-bg); color: var(--waad-text); }
+.logo { background: var(--waad-bg-2); color: var(--waad-gold); border-color: var(--waad-line); }
+.brand-name { color: var(--waad-text); }
+.brand-sub { color: var(--waad-text-dim); }
+.btn.gold { background: var(--waad-gold); color: #08150f; }
+.btn.gold:hover { background: var(--waad-gold-soft); }
+
+/* ---------- مستند العرض / الفاتورة ---------- */
+.doc-print {
+  background: var(--waad-doc-bg);
+  color: var(--waad-doc-text);
+  border-radius: 12px;
+  padding: 18px;
+  margin-block-end: 14px;
+  font-size: 0.95rem;
+}
+.doc-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-block-end: 2px solid var(--waad-gold);
+  padding-block-end: 10px;
+  margin-block-end: 12px;
+}
+.doc-brand { font-size: 1.2rem; font-weight: 800; color: var(--waad-bg-2); }
+.doc-brand-sub { color: var(--waad-doc-dim); font-size: 0.8rem; }
+.doc-kind { font-weight: 700; color: var(--waad-gold); }
+.doc-no { font-weight: 800; font-size: 1.05rem; }
+.doc-date, .doc-muted { color: var(--waad-doc-dim); font-size: 0.8rem; }
+.doc-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-block-end: 12px; }
+.doc-label { font-size: 0.72rem; color: var(--waad-doc-dim); }
+.doc-table { width: 100%; border-collapse: collapse; margin-block-end: 10px; }
+.doc-table th, .doc-table td { border: 1px solid var(--waad-doc-line); padding: 6px 8px; text-align: start; font-size: 0.85rem; }
+.doc-table th { background: #f2f7f4; }
+.doc-total { text-align: end; font-size: 1rem; margin-block-end: 10px; }
+.doc-notes { font-size: 0.85rem; display: grid; gap: 4px; margin-block-end: 10px; }
+.doc-foot { border-block-start: 1px solid var(--waad-doc-line); padding-block-start: 8px; font-size: 0.75rem; color: var(--waad-doc-dim); }
+
+/* الطباعة / PDF من المتصفح: بيطبع المستند لوحده */
+@media print {
+  body * { visibility: hidden !important; }
+  .doc-print, .doc-print * { visibility: visible !important; }
+  .doc-print {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 0;
+    width: 100%;
+    border-radius: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+  @page { margin: 14mm; }
+}
