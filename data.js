@@ -34,6 +34,7 @@ export const STATUSES = [
   { id: 'done', label: 'مكتملة', color: '#4a86d8' },
 ];
 export const PRESENCE = [
+  { id: 'online', label: 'متصل', color: '#37d39b' },
   { id: 'available', label: 'متاح', color: '#3fae86' },
   { id: 'busy', label: 'مشغول', color: '#e2974a' },
   { id: 'away', label: 'بعيد', color: '#8a94a6' },
