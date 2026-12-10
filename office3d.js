@@ -129,8 +129,8 @@ export function createOffice(container, opts = {}) {
   scene.fog = new THREE.Fog(0x071a14, 44, 82);
 
   const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 200);
-  const target = new THREE.Vector3(0, 0, 0);
-  const orbit = { theta: 0, phi: 0.72, radius: 38 };
+  const target = new THREE.Vector3(0, 0, -2);
+  const orbit = { theta: 0, phi: 0.70, radius: 34 };
 
   function applyCamera() {
     const r = orbit.radius;
@@ -583,10 +583,10 @@ export function createOffice(container, opts = {}) {
       }
     },
     resetView() {
-      target.set(0, 0, 0);
+      target.set(0, 0, -2);
       orbit.theta = 0;
-      orbit.phi = 0.72;
-      orbit.radius = 38;
+      orbit.phi = 0.70;
+      orbit.radius = 34;
       applyCamera();
     },
     dispose() {
