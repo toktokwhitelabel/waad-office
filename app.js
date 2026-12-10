@@ -244,6 +244,7 @@ function renderSidebar() {
       <button type="button" class="nav-item" data-open="projects"><span class="dot" style="background:#8a7cf6"></span><span>المشاريع</span><span class="count">${S.projects.length}</span></button>
       ${canSeeLeads() ? `<button type="button" class="nav-item" data-open="leads"><span class="dot" style="background:#d9834a"></span><span>العملاء المحتملون</span><span class="count">${S.leads.length}</span></button>` : ''}
       ${canSeeLeads() ? `<button type="button" class="nav-item" data-open="docs"><span class="dot" style="background:#c9a227"></span><span>العروض والفواتير</span><span class="count">${(S.quotes || []).length + (S.invoices || []).length}</span></button>` : ''}
+      <button type="button" class="nav-item" data-open="profile"><span class="dot" style="background:#c9a227"></span><span>بروفايل الشركة</span><span class="count">والإيميل</span></button>
       ${isOwner() ? `<button type="button" class="nav-item" data-open="settings"><span class="dot" style="background:#9db3a9"></span><span>الإعدادات</span><span class="count">المالك</span></button>` : ''}
     </div></div>
     <div class="side-block"><h3>الأقسام</h3><div class="nav-list">${deptRows || '<p class="empty">مفيش أقسام</p>'}</div></div>
@@ -261,6 +262,7 @@ function renderSidebar() {
     if (w === 'projects') openProjects();
     if (w === 'leads') openLeads();
     if (w === 'docs') openDocs();
+    if (w === 'profile') openProfile();
     if (w === 'settings') openSettings();
   }));
 }
@@ -826,6 +828,90 @@ function openInvoiceView(id) {
       $('#iSave', root).addEventListener('click', () => { inv.status = $('#iStatus', root).value; inv.dueDate = $('#iDue', root).value; persist(); renderAll(); toast('اتحفظ'); openInvoiceView(inv.id); });
     },
   });
+}
+
+// ---------------- بروفايل الشركة والإيميل الرسمي ----------------
+const PROFILE_DEFAULT = {
+  tagline: 'بنبني تطبيقات ومواقع بتخلّص شغل وبتوفّر وقت.',
+  about: 'شركة الوعد شركة برمجة متخصصة في تطبيقات الموبايل والمواقع وأنظمة الإدارة. بنشتغل مع الشركات والمدارس والعيادات والمشاريع الصغيرة، وبنسلّم شغل مكتوب وموثّق مع دعم بعد التسليم.',
+  services: ['تطبيقات موبايل (Flutter) لأندرويد و iOS', 'مواقع ولوحات تحكم', 'أنظمة إدارة للشركات والمدارس والعيادات', 'دعم وصيانة وتطوير أنظمة موجودة'],
+  why: ['تسليم بمواعيد مكتوبة في العرض', 'الكود ملكك بالكامل', 'دعم ٣ شهور بعد التسليم', 'تقرير أسبوعي بالتقدم'],
+  phone: WAAD.wallet,
+  email: '',
+  wallet: WAAD.wallet,
+  hours: 'من السبت للخميس، ١٠ص — ٦م',
+};
+function profileData() {
+  const p = S.profile || {};
+  const arr = (v, d) => (Array.isArray(v) && v.length ? v : d);
+  return { tagline: p.tagline || PROFILE_DEFAULT.tagline, about: p.about || PROFILE_DEFAULT.about, services: arr(p.services, PROFILE_DEFAULT.services), why: arr(p.why, PROFILE_DEFAULT.why), phone: p.phone || PROFILE_DEFAULT.phone, email: p.email || '', wallet: p.wallet || WAAD.wallet, hours: p.hours || PROFILE_DEFAULT.hours };
+}
+function profilePrintHTML(p) {
+  return `<div class="doc-print">
+    <div class="doc-head"><div><div class="doc-brand">${esc(WAAD.name)}</div><div class="doc-brand-sub">${esc(WAAD.sub)}</div></div>
+      <div class="doc-num"><div class="doc-kind">بروفايل الشركة</div><div class="doc-date">${esc(fmtDate(todayISO()))}</div></div></div>
+    <div class="doc-tagline">${esc(p.tagline)}</div>
+    <div class="doc-parties"><div><div class="doc-label">مين إحنا</div><div>${esc(p.about)}</div></div></div>
+    <div class="doc-label">خدماتنا</div>
+    <ul class="doc-list">${p.services.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
+    <div class="doc-label">ليه الوعد</div>
+    <ul class="doc-list">${p.why.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
+    <div class="doc-notes">
+      <div><span class="doc-label">مواعيد العمل:</span> ${esc(p.hours)}</div>
+      <div><span class="doc-label">تليفون / محفظة:</span> <strong>${esc(p.phone)}</strong></div>
+      ${p.email ? `<div><span class="doc-label">إيميل:</span> ${esc(p.email)}</div>` : ''}
+      <div><span class="doc-label">التحويل:</span> محفظة ${esc(p.wallet)} (فودافون كاش / إنستاباي)</div>
+    </div>
+    <div class="doc-foot">${esc(WAAD.name)} — ${esc(WAAD.sub)} · للتواصل: ${esc(p.phone)}</div>
+  </div>`;
+}
+function emailTemplates(p) {
+  const sign = `\n\n—\n${WAAD.name} · ${WAAD.sub}\nتليفون/محفظة: ${p.phone}${p.email ? '\nإيميل: ' + p.email : ''}\nالتحويل: محفظة ${p.wallet} (فودافون كاش / إنستاباي)`;
+  return [
+    { id: 'quote', label: 'إرسال عرض سعر', subject: 'عرض سعر من شركة الوعد', body: `السلام عليكم [اسم العميل]،\n\nمعاك [اسمك] من شركة الوعد. أرفقتلك عرض سعر للخدمة اللي اتكلمنا عنها.\nالعرض فيه البنود والسعر ومدة التنفيذ وشروط الدفع، وصالح ١٤ يوم من تاريخه.\n\nلو في أي بند محتاج تعديل قولي ونعدّله فوراً.${sign}` },
+    { id: 'follow', label: 'متابعة عميل', subject: 'متابعة بخصوص العرض', body: `السلام عليكم [اسم العميل]،\n\nبتابع معاك بخصوص العرض اللي بعتّهولك. لو محتاج توضيح في أي بند أو تحب نعدّل حاجة، أنا موجود في أي وقت.\n\nولو مش مناسب دلوقتي، قولي وأنا أرجع أكلمك في الوقت اللي يناسبك.${sign}` },
+    { id: 'invoice', label: 'إرسال فاتورة', subject: 'فاتورة من شركة الوعد', body: `السلام عليكم [اسم العميل]،\n\nمرفق الفاتورة [رقم الفاتورة] بمبلغ [المبلغ] جنيه، وتاريخ الاستحقاق [التاريخ].\nالتحويل على محفظة ${p.wallet} (فودافون كاش / إنستاباي)، وبعد التحويل ابعتلي صورة التحويل وأنا أبعتلك إيصال الاستلام.${sign}` },
+    { id: 'welcome', label: 'ترحيب بعميل جديد', subject: 'أهلاً بيك في شركة الوعد', body: `السلام عليكم [اسم العميل]،\n\nأهلاً بيك في شركة الوعد. اتفقنا على [اسم المشروع]، ودي خطوات الشغل:\n١) نأكد البنود والعرض الموقّع.\n٢) نبدأ التنفيذ وتبعتلك تحديث أسبوعي بالتقدم.\n٣) نسلم ونشرحلك كل حاجة، وبعدها ٣ شهور دعم.\n\nأي استفسار أنا موجود.${sign}` },
+  ];
+}
+function openProfile() {
+  const p = profileData();
+  const tpl = emailTemplates(p).map((t) => `<div class="task"><h5>${esc(t.label)}</h5><div class="meta"><span class="chip">${esc(t.subject)}</span></div>
+    <pre class="tpl-body">${esc(t.body)}</pre>
+    <div class="task-actions"><button type="button" class="btn tiny" data-copy-tpl="${t.id}">انسخ الإيميل</button><a class="btn tiny" href="mailto:?subject=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(t.body)}">افتح في بريدك</a></div></div>`).join('');
+  openDrawer('بروفايل الشركة والإيميل', 'البروفايل اللي بيتبعت للعملاء + قوالب إيميل رسمية', `
+    ${profilePrintHTML(p)}
+    <div class="form-actions">${isOwner() ? `<button type="button" class="btn gold" id="pEdit">تعديل البروفايل</button>` : ''}<button type="button" class="btn" id="pPrint">طباعة / PDF</button></div>
+    <div class="section"><h4>قوالب الإيميل الرسمية</h4><p class="note">التطبيق بجهّز الإيميل وبيحطه في بريدك، ومابيبعتش حاجة لوحده. بدّل [اسم العميل] و[المبلغ] قبل الإرسال.</p>
+      <div class="task-list">${tpl}</div></div>
+  `, { wide: true, after(root) {
+    const pr = $('#pPrint', root); if (pr) pr.addEventListener('click', () => window.print());
+    const ed = $('#pEdit', root); if (ed) ed.addEventListener('click', openProfileForm);
+    $$('[data-copy-tpl]', root).forEach((b) => b.addEventListener('click', async () => {
+      const t = emailTemplates(profileData()).find((x) => x.id === b.dataset.copyTpl);
+      try { await navigator.clipboard.writeText(t.body); toast('اتنسخ الإيميل — الصقه في بريدك'); } catch (e) { toast('المتصفح منع النسخ، حدد النص وانسخه يدوي'); }
+    }));
+  } });
+}
+function openProfileForm() {
+  const p = profileData();
+  openDrawer('تعديل بروفايل الشركة', 'الحفظ بيظهر لكل الفريق وللعملاء في الطباعة', `
+    <div class="field"><label>جملة تعريفية قصيرة</label><input id="pfTag" value="${esc(p.tagline)}"></div>
+    <div class="field"><label>مين إحنا</label><textarea id="pfAbout" rows="4">${esc(p.about)}</textarea></div>
+    <div class="field"><label>الخدمات (كل خدمة في سطر)</label><textarea id="pfServices" rows="5">${esc(p.services.join('\n'))}</textarea></div>
+    <div class="field"><label>ليه الوعد (كل ميزة في سطر)</label><textarea id="pfWhy" rows="5">${esc(p.why.join('\n'))}</textarea></div>
+    <div class="form-row"><div class="field"><label>تليفون</label><input id="pfPhone" value="${esc(p.phone)}"></div><div class="field"><label>إيميل رسمي (لو في)</label><input id="pfEmail" value="${esc(p.email)}"></div></div>
+    <div class="form-row"><div class="field"><label>محفظة التحصيل</label><input id="pfWallet" value="${esc(p.wallet)}"></div><div class="field"><label>مواعيد العمل</label><input id="pfHours" value="${esc(p.hours)}"></div></div>
+    <div class="form-actions"><button type="button" class="btn gold" id="pfSave">احفظ</button><button type="button" class="btn ghost" id="pfBack">رجوع</button></div>
+  `, { after(root) {
+    $('#pfBack', root).addEventListener('click', openProfile);
+    $('#pfSave', root).addEventListener('click', async () => {
+      const lines = (id) => $(id, root).value.split('\n').map((x) => x.trim()).filter(Boolean);
+      const next = { tagline: $('#pfTag', root).value.trim(), about: $('#pfAbout', root).value.trim(), services: lines('#pfServices'), why: lines('#pfWhy'), phone: $('#pfPhone', root).value.trim(), email: $('#pfEmail', root).value.trim(), wallet: $('#pfWallet', root).value.trim(), hours: $('#pfHours', root).value.trim(), updatedAt: new Date().toISOString() };
+      try { await DB.saveProfile(next); S.profile = next; toast('اتحفظ البروفايل'); openProfile(); }
+      catch (e) { toast('الحفظ فشل: ' + (e.code || e.message || '')); }
+    });
+  } });
 }
 
 // ---------------- الإعدادات ----------------
