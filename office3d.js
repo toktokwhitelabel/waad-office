@@ -1,1 +1,1 @@
-export * from './3-office3d-v3.js';
+export * from './4-office3d-v4.js';
