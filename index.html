@@ -4,72 +4,67 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b2b22">
-<title>المكتب الافتراضي 3D — شركة الوعد</title>
+<title>المكتب الافتراضي — شركة الوعد</title>
 <link rel="stylesheet" href="styles.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230b2b22'/><text x='32' y='45' font-size='38' text-anchor='middle' fill='%23c9a227' font-family='system-ui'>و</text></svg>">
 </head>
 <body>
 
-<header class="topbar">
-  <div class="brand">
-    <div class="logo">و</div>
-    <div class="brand-text">
-      <div class="brand-name">شركة الوعد</div>
-      <div class="brand-sub">المكتب الافتراضي 3D</div>
-    </div>
-  </div>
 
-  <div class="topbar-actions">
-    <div class="seg" id="viewToggle" role="group" aria-label="طريقة العرض">
-      <button type="button" data-view="3d" class="active">3D</button>
-      <button type="button" data-view="2d">2D</button>
-    </div>
-    <label class="user-switch">
-      <span>داخل كـ</span>
-      <select id="userSelect"></select>
-    </label>
-    <button type="button" class="btn gold" id="btnToday">النهاردة</button>
+<!-- شاشة الدخول -->
+<section class="auth" id="authScreen" hidden>
+  <div class="auth-card">
+    <div class="auth-brand"><div class="logo">و</div><div><div class="brand-name">شركة الوعد</div><div class="brand-sub">المكتب الافتراضي — إدارة الشركة</div></div></div>
+    <h2 id="authTitle">تسجيل الدخول</h2>
+    <form id="authForm">
+      <div class="field"><label>الإيميل</label><input id="authEmail" type="email" autocomplete="username" required></div>
+      <div class="field"><label>الباسورد</label><input id="authPass" type="password" autocomplete="current-password" required minlength="6"></div>
+      <div class="field" id="authNameWrap" hidden><label>اسمك</label><input id="authName" autocomplete="name"></div>
+      <div class="form-actions"><button type="submit" class="btn gold" id="authSubmit">دخول</button><button type="button" class="btn ghost" id="authForgot">نسيت كلمة السر</button></div>
+    </form>
+    <p class="auth-msg" id="authMsg" hidden></p>
+    <button type="button" class="link-btn" id="authSwitch">معنديش حساب — إنشاء حساب بدعوة</button>
+    <p class="auth-note">الدخول حقيقي عبر Firebase. مفيش حساب بيتعمل غير لو فارس ضاف إيميلك في الإعدادات.</p>
   </div>
-</header>
+</section>
 
-<div class="demo-banner" id="demoBanner" hidden>
-  <span id="demoBannerText"></span>
-  <button type="button" class="btn tiny" id="btnClearDemo">امسح البيانات التجريبية</button>
+
+<!-- التطبيق -->
+<div id="appRoot" hidden>
+  <header class="topbar">
+    <div class="brand"><div class="logo">و</div><div class="brand-text"><div class="brand-name">شركة الوعد</div><div class="brand-sub">المكتب الافتراضي — إدارة الشركة</div></div></div>
+    <div class="topbar-actions">
+      <div class="seg" id="viewToggle" role="group" aria-label="طريقة العرض"><button type="button" data-view="3d" class="active">3D</button><button type="button" data-view="2d">2D</button></div>
+      <span class="whoami"><b id="whoami"></b><span class="sub" id="roleNote"></span></span>
+      <button type="button" class="btn gold" id="btnToday">النهاردة</button>
+      <button type="button" class="btn ghost" id="logoutTop">خروج</button>
+    </div>
+  </header>
+
+
+  <div class="demo-banner" id="demoBanner" hidden><span id="demoBannerText"></span><button type="button" class="btn tiny" id="btnClearDemo">امسح البيانات التجريبية</button></div>
+
+
+  <main class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <section class="stage">
+      <div class="stage-head"><h1 id="stageTitle">المكتب</h1><p id="stageHint"></p></div>
+      <div class="view3d" id="view3d">
+        <canvas id="officeCanvas"></canvas>
+        <div class="webgl-fallback" id="webglFallback" hidden><p>النسخة 3D مش متاحة على الجهاز ده (WebGL مش شغال). بنعرض لك لوحة 2D بنفس الوظائف.</p><button type="button" class="btn gold" id="btnSwitch2d">افتح لوحة 2D</button></div>
+        <div class="layout-mode-hint" id="layoutHint" hidden><span>وضع تعديل التوزيع: اسحب أي قسم في المكتب لتغيير مكانه</span><button type="button" class="btn tiny" id="btnLayoutDone">خلصت</button></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="view2d hidden" id="view2d"><div class="plan" id="plan"></div><p class="plan-note">لوحة 2D بنفس الوظائف: اضغط على أي شخص أو قسم.</p></div>
+    </section>
+  </main>
 </div>
 
-<main class="layout">
-  <aside class="sidebar" id="sidebar"></aside>
-
-  <section class="stage">
-    <div class="stage-head">
-      <h1 id="stageTitle">المكتب</h1>
-      <p id="stageHint">اسحب للدوران · عجلة الماوس للتقريب · اضغط على أفاتار يفتح كارت الشخص</p>
-    </div>
-
-    <div class="view3d" id="view3d">
-      <canvas id="officeCanvas"></canvas>
-      <div class="webgl-fallback" id="webglFallback" hidden>
-        <p id="webglFallbackText">النسخة 3D مش متاحة على الجهاز ده. بنعرض لك لوحة 2D بنفس الوظائف.</p>
-        <button type="button" class="btn gold" id="btnSwitch2d">افتح لوحة 2D</button>
-      </div>
-      <div class="layout-mode-hint" id="layoutHint" hidden>
-        <span>وضع تعديل التوزيع: اسحب أي قسم في المكتب لتغيير مكانه</span>
-        <button type="button" class="btn tiny" id="btnLayoutDone">خلصت</button>
-      </div>
-      <div class="legend" id="legend"></div>
-    </div>
-
-    <div class="view2d hidden" id="view2d">
-      <div class="plan" id="plan"></div>
-      <p class="plan-note">لوحة 2D بنفس الوظائف: اضغط على أي شخص لعرض كارت، وعلى أي قسم لعرض شغله.</p>
-    </div>
-  </section>
-</main>
 
 <div class="drawer-scrim" id="scrim" hidden></div>
 <aside class="drawer" id="drawer" hidden aria-live="polite"></aside>
-
 <div class="toast-wrap" id="toastWrap"></div>
+
 
 <script type="module" src="app.js"></script>
 </body>
