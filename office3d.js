@@ -269,7 +269,7 @@ export function createOffice(container, opts = {}) {
       ];
       people.forEach((m, i) => {
         const spot = spots[i % spots.length];
-        const presence = { available: '#3fae86', busy: '#e2974a', away: '#8a94a6', offline: '#5b6b63' }[m.presence] || '#5b6b63';
+        const presence = { online: '#37d39b', available: '#3fae86', busy: '#e2974a', away: '#8a94a6', offline: '#5b6b63' }[m.presence] || '#5b6b63';
         const av = makeAvatar(m, presence);
         av.position.set(dept.x + spot[0], 0, dept.z + spot[1]);
         if (selectedMemberId === m.id) av.scale.setScalar(1.14);
