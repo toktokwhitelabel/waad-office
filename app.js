@@ -1,5 +1,5 @@
 // app.js — شركة الوعد (Firebase Auth + Firestore)
-import * as DB from './data.js?v=20261210c';
+import * as DB from './data.js?v=20261210e';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -688,7 +688,7 @@ function openLeadForm(id) {
 }
 
 // ---------------- عروض الأسعار والفواتير ----------------
-const WAAD = { name: 'شركة الوعد', sub: 'إدارة الشركة', wallet: '01287218082', address: '' };
+const WAAD = { name: 'شركة الوعد', sub: 'إدارة الشركة', wallet: '01287218082', address: 'الشرقية، مصر', email: 'info@waadtech.com', ownerTitle: 'المؤسس' };
 const money = (v) => (Number(v) || 0).toLocaleString('ar-EG') + ' جنيه';
 const docTotal = (d) => (d.items || []).reduce((a, it) => a + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
 function invoiceState(inv) {
@@ -704,7 +704,7 @@ function docPrintHTML(d, kind) {
   return `<div class="doc-print">
     <div class="doc-head">
       <div class="doc-brandbox"><span class="doc-logo" role="img" aria-label="شعار شركة الوعد"></span>
-        <div><div class="doc-brand">${esc(WAAD.name)}</div><div class="doc-brand-sub">${esc(WAAD.sub)}${WAAD.address ? ' · ' + esc(WAAD.address) : ''}</div></div></div>
+        <div><div class="doc-brand">${esc(WAAD.name)}</div><div class="doc-brand-sub">${esc(WAAD.sub)}${WAAD.address ? ' · ' + esc(WAAD.address) : ''}</div><div class="doc-brand-sub">${esc(WAAD.email)}</div></div></div>
       <div class="doc-num"><div class="doc-kind">${isQuote ? 'عرض سعر' : 'فاتورة'}</div><div class="doc-no">${esc(d.number)}</div><div class="doc-date">${today}</div></div>
     </div>
     <div class="doc-parties">
@@ -721,9 +721,9 @@ function docPrintHTML(d, kind) {
     </div>
     <div class="doc-signs">
       <div class="doc-sign"><div class="doc-label">موظف الحسابات</div><div class="sign-line"></div><div class="sign-name">نور — محاسب</div><div class="sign-date">التاريخ: ${today}</div></div>
-      <div class="doc-sign"><div class="doc-label">مدير الشركة</div><div class="sign-line"></div><div class="sign-name">فارس محمد — مدير الشركة</div><div class="sign-date">التاريخ: ${today}</div></div>
+      <div class="doc-sign"><div class="doc-label">مدير الشركة</div><div class="sign-line"></div><div class="sign-name">فارس محمد — ${esc(WAAD.ownerTitle)}</div><div class="sign-date">التاريخ: ${today}</div></div>
     </div>
-    <div class="doc-foot">${esc(WAAD.name)} — ${esc(WAAD.sub)} · محفظة التحصيل: ${esc(WAAD.wallet)} · مستند رقم ${esc(d.number)}</div>
+    <div class="doc-foot">${esc(WAAD.name)} — ${esc(WAAD.sub)} · ${esc(WAAD.address)} · ${esc(WAAD.email)} · محفظة التحصيل: ${esc(WAAD.wallet)} · مستند رقم ${esc(d.number)}</div>
   </div>`;
 }
 function previewDoc(root) {
@@ -859,7 +859,7 @@ const PROFILE_DEFAULT = {
   services: ['تطبيقات موبايل (Flutter) لأندرويد و iOS', 'مواقع ولوحات تحكم', 'أنظمة إدارة للشركات والمدارس والعيادات', 'دعم وصيانة وتطوير أنظمة موجودة'],
   why: ['تسليم بمواعيد مكتوبة في العرض', 'الكود ملكك بالكامل', 'دعم ٣ شهور بعد التسليم', 'تقرير أسبوعي بالتقدم'],
   phone: WAAD.wallet,
-  email: '',
+  email: WAAD.email,
   wallet: WAAD.wallet,
   hours: 'من السبت للخميس، ١٠ص — ٦م',
 };
