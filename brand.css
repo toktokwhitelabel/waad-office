@@ -18,6 +18,7 @@
   --waad-doc-text: #12211b;
   --waad-doc-line: #d8e2dc;
   --waad-doc-dim: #5b6b63;
+  --waad-logo: url('assets/logo-waad.svg');
 }
 
 /* تطبيق الهوية على العناصر الأساسية */
@@ -62,6 +63,20 @@ body { background: var(--waad-bg); color: var(--waad-text); }
 .doc-notes { font-size: 0.85rem; display: grid; gap: 4px; margin-block-end: 10px; }
 .doc-foot { border-block-start: 1px solid var(--waad-doc-line); padding-block-start: 8px; font-size: 0.75rem; color: var(--waad-doc-dim); }
 
+/* اللوجو والتوقيعات */
+.doc-brandbox { display: flex; align-items: center; gap: 10px; }
+.doc-logo { width: 40px; height: 40px; flex: 0 0 auto; background: var(--waad-logo) center/contain no-repeat; display: inline-block; }
+.doc-signs { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-block-start: 16px; }
+.doc-sign { font-size: 0.8rem; }
+.sign-line { border-block-end: 1px solid #9aa8a1; height: 26px; margin-block-end: 5px; }
+.sign-name { font-weight: 700; }
+.sign-date { color: var(--waad-doc-dim); font-size: 0.72rem; }
+
+/* معاينة الطباعة */
+.print-preview { position: fixed; inset: 0; background: #0b2b22; z-index: 200; overflow: auto; display: flex; flex-direction: column; align-items: center; padding: 14px; }
+.pp-bar { display: flex; gap: 10px; margin-block-end: 12px; }
+.pp-sheet { background: #fff; width: min(820px, 100%); padding: 26px; border-radius: 4px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+
 /* بروفايل الشركة */
 .doc-tagline { font-size: 1rem; font-weight: 700; color: var(--waad-bg-2); margin-block-end: 10px; }
 .doc-list { margin: 4px 0 12px; padding-inline-start: 20px; font-size: 0.85rem; }
@@ -71,6 +86,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 
 /* الطباعة / PDF من المتصفح: بيطبع المستند لوحده */
 @media print {
+  .print-preview { position: static; background: none; padding: 0; display: block; overflow: visible; }
+  .pp-bar { display: none !important; }
+  .pp-sheet { width: auto; padding: 0; box-shadow: none; border-radius: 0; }
   body * { visibility: hidden !important; }
   .doc-print, .doc-print * { visibility: visible !important; }
   .doc-print {
