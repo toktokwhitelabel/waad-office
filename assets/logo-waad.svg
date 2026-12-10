@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="شعار شركة الوعد">
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="#0b2b22" stroke="#c9a227" stroke-width="2"/>
+  <path d="M32 11 L50 18.5 V33 C50 43.5 42 50 32 54 C22 50 14 43.5 14 33 V18.5 Z" fill="none" stroke="#c9a227" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M22.5 32.5 L29.5 39.5 L42 26" fill="none" stroke="#c9a227" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
