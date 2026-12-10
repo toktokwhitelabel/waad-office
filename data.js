@@ -158,7 +158,7 @@ export function subscribeOffice(cb, opts) {
 }
 
 // ---------- كتابة الفروق ----------
-const COLL_KEYS = ['members', 'departments', 'projects', 'tasks', 'handoffs', 'leads', 'quotes', 'invoices', 'contracts', 'invites'];
+const COLL_KEYS = ['members', 'departments', 'projects', 'tasks', 'handoffs', 'leads', 'quotes', 'invoices', 'contracts', 'requests', 'invites'];
 const strip = (obj) => { const o = { ...obj }; delete o.id; return o; };
 
 export async function persistDiff(prev, next) {
