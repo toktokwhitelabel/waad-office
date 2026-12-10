@@ -493,6 +493,7 @@ function openToday() {
     ${block('مستحق النهاردة', tasks.filter((t) => t.status !== 'done' && t.due === todayISO()), 'مفيش حاجة مستحقة النهاردة')}
     ${block('مستني قرار المالك', tasks.filter((t) => t.status !== 'done' && t.needsOwner), 'مفيش حاجة مستنية قرار')}
     ${block('بانتظار المراجعة', tasks.filter((t) => t.status === 'review'), 'مفيش حاجة في المراجعة')}
+    ${block('مفتوح بدون تاريخ استحقاق', tasks.filter((t) => t.status !== 'done' && !t.due), 'مفيش شغل مفتوح بدون تاريخ')}
   `, { after(root) { $$('[data-task]', root).forEach((b) => b.addEventListener('click', () => openTaskEditor(b.dataset.task))); $$('[data-handoff]', root).forEach((b) => b.addEventListener('click', () => openHandoff(b.dataset.handoff))); } });
 }
 
