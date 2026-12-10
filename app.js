@@ -1378,12 +1378,15 @@ function metricsSnapshot() {
   };
 }
 
-function metricCard(label, value, sub, tone) {
-  return `<div class="metric-card"${tone ? ` style="--tone:${tone}"` : ''}>
+function metricCard(label, value, sub, tone, go) {
+  const tag = go ? 'button' : 'div';
+  const attrs = go ? ` type="button" data-go="${esc(go)}"` : '';
+  return `<${tag} class="metric-card${go ? ' is-link' : ''}"${attrs}${tone ? ` style="--tone:${tone}"` : ''}>
     <div class="metric-value">${esc(value)}</div>
     <div class="metric-label">${esc(label)}</div>
     ${sub ? `<div class="metric-sub">${esc(sub)}</div>` : ''}
-  </div>`;
+    ${go ? '<span class="metric-open">التفاصيل ›</span>' : ''}
+  </${tag}>`;
 }
 
 function openMetrics() {
@@ -1395,10 +1398,10 @@ function openMetrics() {
   const feedSum = WF.summary(FEED, S);
   openDrawer('أرقام الشركة', `${fmtDate(todayISO())} · من بيانات المكتب نفسها`, `
     <div class="metrics-grid">
-      ${metricCard('دخل الشهر', incomeValue, incomeSub, '#c9a227')}
-      ${metricCard('عدد العملاء', m.clients.count || '—', m.clients.count ? 'من العملاء المسجلين (عملاء محتملين/عروض/فواتير/اتفاقيات)' : 'مفيش عملاء مسجلين لسه', '#4a86d8')}
-      ${metricCard('اشتراكات نشطة', m.subs.count == null ? '—' : String(m.subs.count), m.subs.count == null ? 'محتاج تسجيل من الإعدادات' : (m.subs.note || 'مسجّل يدويًا'), '#3fae86')}
-      ${metricCard('أول عيادة اشتركت', m.firstClinic ? m.firstClinic.name : '—', m.firstClinic ? fmtDate(m.firstClinic.date) : 'لسه مفيش عيادة مشتركة مسجلة', '#8a7cf6')}
+      ${metricCard('دخل الشهر', incomeValue, incomeSub, '#c9a227', 'income')}
+      ${metricCard('عدد العملاء', m.clients.count || '—', m.clients.count ? 'من العملاء المسجلين (عملاء محتملين/عروض/فواتير/اتفاقيات)' : 'مفيش عملاء مسجلين لسه', '#4a86d8', 'clients')}
+      ${metricCard('اشتراكات نشطة', m.subs.count == null ? '—' : String(m.subs.count), m.subs.count == null ? 'محتاج تسجيل من الإعدادات' : (m.subs.note || 'مسجّل يدويًا'), '#3fae86', 'subs')}
+      ${metricCard('أول عيادة اشتركت', m.firstClinic ? m.firstClinic.name : '—', m.firstClinic ? fmtDate(m.firstClinic.date) : 'لسه مفيش عيادة مشتركة مسجلة', '#8a7cf6', 'clinic')}
     </div>
     <div class="form-actions"><button type="button" class="btn gold" id="newInvoice">سجّل فاتورة / دفعة</button><button type="button" class="btn" id="newClient">عميل جديد</button></div>
     <div class="section"><h4>الأرقام دي جاية منين</h4>
@@ -1425,8 +1428,57 @@ function openMetrics() {
       if (ni) ni.addEventListener('click', () => openQuickInvoice());
       const nc = $('#newClient', root);
       if (nc) nc.addEventListener('click', () => openLeadForm(null));
+      $$('.metric-card[data-go]', root).forEach((c) => c.addEventListener('click', () => openMetricDetail(c.dataset.go)));
     },
   });
+}
+
+// تفاصيل أي رقم: تدوس على الكارت تشوف اللي جواه
+function openMetricDetail(kind) {
+  const m = metricsSnapshot();
+  const month = todayISO().slice(0, 7);
+  const back = '<div class="form-actions"><button type="button" class="btn" id="mdBack">رجوع للأرقام</button></div>';
+
+  if (kind === 'income') {
+    const rows = (S.invoices || []).filter((i) => !i.demo && i.status === 'مدفوعة' && monthKeyOf(i.date) === month);
+    const body = rows.length
+      ? `<div class="kv">${rows.map((i) => `<div class="kv-row"><b>${esc(i.clientName || 'بدون اسم')}</b><span>${esc(fmtDate(i.date))}</span><strong>${esc(money(docTotal(i)))}</strong></div>`).join('')}</div>`
+      : '<p class="empty">مفيش فواتير مدفوعة الشهر ده. سجّل فاتورة أو دفعة عشان الرقم يتحسب.</p>';
+    openDrawer('دخل الشهر', `${rows.length} فاتورة مدفوعة · ${money(m.income.total)}`, body + back, {
+      after(root) { $('#mdBack', root).addEventListener('click', openMetrics); },
+    });
+    return;
+  }
+
+  if (kind === 'clients') {
+    const invNames = new Set((S.invoices || []).filter((i) => i.clientName).map((i) => i.clientName.trim()));
+    const body = m.clients.names.length
+      ? `<div class="kv">${m.clients.names.map((n) => `<div class="kv-row"><b>${esc(n)}</b><span>${invNames.has(n) ? 'عليه فاتورة في المكتب' : 'مسجل كعميل محتمل'}</span></div>`).join('')}</div>
+         <p class="note">العدد بيتحسب من أسماء العملاء في العملاء المحتملين والعروض والفواتير والاتفاقيات — نفس الاسم مايتحسبش مرتين.</p>`
+      : '<p class="empty">مفيش عملاء مسجلين لسه.</p>';
+    openDrawer('عدد العملاء', `${m.clients.count} عميل مسجل`, body + back, {
+      after(root) { $('#mdBack', root).addEventListener('click', openMetrics); },
+    });
+    return;
+  }
+
+  if (kind === 'subs') {
+    openDrawer('الاشتراكات النشطة', m.subs.count == null ? 'مش مسجلة' : `${m.subs.count} اشتراك`, `
+      <p class="note">الاشتراكات بتتكتب يدوي من «حدّث الأرقام» — مفيش مصدر آلي بيقراها لحد دلوقتي، عشان كده مش بنحسبها من دماغنا.</p>
+      ${m.subs.note ? `<p class="note">${esc(m.subs.note)}</p>` : ''}
+      <div class="form-actions"><button type="button" class="btn gold" id="mdEdit">حدّث الأرقام</button><button type="button" class="btn" id="mdBack2">رجوع</button></div>
+    `, { after(root) { $('#mdEdit', root).addEventListener('click', openMetricsForm); $('#mdBack2', root).addEventListener('click', openMetrics); } });
+    return;
+  }
+
+  if (kind === 'clinic') {
+    const fc = m.firstClinic;
+    openDrawer('أول عيادة اشتركت', fc ? fc.name : 'لسه مش مسجلة', `
+      ${fc ? `<div class="kv"><div class="kv-row"><b>${esc(fc.name)}</b><span>${esc(fmtDate(fc.at || fc.date || ''))}</span></div></div>` : '<p class="empty">لسه مفيش عيادة مشتركة مسجلة.</p>'}
+      <p class="note">ده رقم بيتكتب يدوي من «حدّث الأرقام» لحد ما نربط سجل العيادات الحقيقي.</p>
+      <div class="form-actions"><button type="button" class="btn gold" id="mdEdit3">حدّث الأرقام</button><button type="button" class="btn" id="mdBack3">رجوع</button></div>
+    `, { after(root) { $('#mdEdit3', root).addEventListener('click', openMetricsForm); $('#mdBack3', root).addEventListener('click', openMetrics); } });
+  }
 }
 
 // تسجيل فاتورة أو دفعة في ٤ خانات: اسم العميل، المبلغ، التاريخ، مدفوعة ولا لأ

@@ -581,3 +581,9 @@ body{
   .hb-item{align-items:flex-start;flex-direction:column;gap:8px}
   .hb-item .btn{width:100%}
 }
+.metric-card.is-link{text-align:start;cursor:pointer;transition:.15s;position:relative}
+.metric-card.is-link:hover{border-color:var(--line);background:#0d261e}
+.metric-card .metric-open{position:absolute;inset-block-end:10px;inset-inline-end:14px;font-size:.68rem;color:var(--gold);opacity:.85}
+.metric-card.is-link{text-align:start;cursor:pointer;transition:.15s;position:relative;width:100%}
+.metric-card.is-link:hover{border-color:var(--line);background:#0d261e}
+.metric-card .metric-open{position:absolute;inset-block-end:9px;inset-inline-end:14px;font-size:.68rem;color:var(--gold);opacity:.85}
