@@ -1,5 +1,5 @@
 // app.js — شركة الوعد (Firebase Auth + Firestore)
-import * as DB from './data.js';
+import * as DB from './data.js?v=20261210b';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -202,6 +202,7 @@ function openDrawer(title, subtitle, bodyHTML, opts = {}) {
   const d = $('#drawer');
   d.innerHTML = `<div class="drawer-head"><div><h2>${esc(title)}</h2><p>${esc(subtitle || '')}</p></div><button type="button" class="icon-btn" id="drawerClose" aria-label="إغلاق">✕</button></div><div class="drawer-body">${bodyHTML}</div>`;
   d.hidden = false;
+  d.classList.toggle('doc-wide', !!opts.wide);
   $('#scrim').hidden = false;
   $('#drawerClose').addEventListener('click', closeDrawer);
   d.scrollTop = 0;
@@ -733,7 +734,7 @@ function openDocs() {
     </div></div>
     <div class="section"><h4>عروض الأسعار (${(S.quotes || []).length})</h4><div class="task-list">${quoteRows || '<p class="empty">مفيش عروض لسه — اعمل عرض من كارت العميل</p>'}</div></div>
     <div class="section"><h4>الفواتير (${invs.length})</h4><div class="task-list">${invRows || '<p class="empty">مفيش فواتير لسه</p>'}</div></div>
-  `, {
+  `, { wide: true,
     after(root) {
       $$('[data-open-quote]', root).forEach((b) => b.addEventListener('click', () => openQuoteView(b.dataset.openQuote)));
       $$('[data-open-invoice]', root).forEach((b) => b.addEventListener('click', () => openInvoiceView(b.dataset.openInvoice)));
@@ -788,7 +789,7 @@ function openQuoteView(id) {
       <button type="button" class="btn tiny" id="qEdit">تعديل العرض</button>
       <button type="button" class="btn ghost" id="qBack">رجوع</button>
     </div>
-  `, {
+  `, { wide: true,
     after(root) {
       $('#qPrint', root).addEventListener('click', () => window.print());
       $('#qBack', root).addEventListener('click', openDocs);
@@ -818,7 +819,7 @@ function openInvoiceView(id) {
       <button type="button" class="btn" id="iSave">احفظ الحالة</button>
       <button type="button" class="btn ghost" id="iBack">رجوع</button>
     </div>
-  `, {
+  `, { wide: true,
     after(root) {
       $('#iPrint', root).addEventListener('click', () => window.print());
       $('#iBack', root).addEventListener('click', openDocs);
