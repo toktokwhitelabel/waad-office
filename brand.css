@@ -79,6 +79,12 @@ body { background: var(--waad-bg); color: var(--waad-text); }
 .pp-bar { display: flex; gap: 10px; margin-block-end: 12px; }
 .pp-sheet { background: #fff; width: min(820px, 100%); padding: 26px; border-radius: 4px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
 
+/* بنود الاتفاقية */
+.doc-clause { margin-block-end: 10px; }
+.doc-clause-h { font-weight: 800; font-size: 0.9rem; color: var(--waad-bg-2); margin-block-end: 3px; }
+.doc-clause-b { font-size: 0.84rem; line-height: 1.6; }
+.doc-blank { border-block-end: 1px dotted #9aa8a1; height: 16px; margin-block-start: 4px; }
+
 /* بروفايل الشركة */
 .doc-tagline { font-size: 1rem; font-weight: 700; color: var(--waad-bg-2); margin-block-end: 10px; }
 .doc-list { margin: 4px 0 12px; padding-inline-start: 20px; font-size: 0.85rem; }
