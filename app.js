@@ -1,5 +1,5 @@
 // app.js — شركة الوعد (Firebase Auth + Firestore)
-import * as DB from './data.js?v=20261210e';
+import * as DB from './data.js?v=20261210f';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -688,7 +688,7 @@ function openLeadForm(id) {
 }
 
 // ---------------- عروض الأسعار والفواتير ----------------
-const WAAD = { name: 'شركة الوعد', sub: 'إدارة الشركة', wallet: '01287218082', address: 'الشرقية، مصر', email: 'info@waadtech.com', ownerTitle: 'المؤسس' };
+const WAAD = { name: 'شركة الوعد', sub: 'إدارة الشركة', wallet: '01287218082', address: 'الشرقية، مصر', email: 'info@waadtech.com', site: 'waadtech.com', ownerTitle: 'المؤسس', lockup: 'assets/waad-lockup-light.svg' };
 const money = (v) => (Number(v) || 0).toLocaleString('ar-EG') + ' جنيه';
 const docTotal = (d) => (d.items || []).reduce((a, it) => a + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
 function invoiceState(inv) {
@@ -703,8 +703,8 @@ function docPrintHTML(d, kind) {
   const rows = (d.items || []).map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.desc)}</td><td>${esc(it.qty || 1)}</td><td>${esc(money(it.price))}</td><td>${esc(money((Number(it.price) || 0) * (Number(it.qty) || 1)))}</td></tr>`).join('');
   return `<div class="doc-print">
     <div class="doc-head">
-      <div class="doc-brandbox"><span class="doc-logo" role="img" aria-label="شعار شركة الوعد"></span>
-        <div><div class="doc-brand">${esc(WAAD.name)}</div><div class="doc-brand-sub">${esc(WAAD.sub)}${WAAD.address ? ' · ' + esc(WAAD.address) : ''}</div><div class="doc-brand-sub">${esc(WAAD.email)}</div></div></div>
+      <div class="doc-brandbox"><img class="doc-lockup" src="${esc(WAAD.lockup)}" alt="شركة الوعد — AL WAAD TECHNOLOGY">
+        <div class="doc-brand-sub">${esc(WAAD.address)} · ${esc(WAAD.email)} · ${esc(WAAD.site)}</div></div>
       <div class="doc-num"><div class="doc-kind">${isQuote ? 'عرض سعر' : 'فاتورة'}</div><div class="doc-no">${esc(d.number)}</div><div class="doc-date">${today}</div></div>
     </div>
     <div class="doc-parties">
@@ -723,7 +723,7 @@ function docPrintHTML(d, kind) {
       <div class="doc-sign"><div class="doc-label">موظف الحسابات</div><div class="sign-line"></div><div class="sign-name">نور — محاسب</div><div class="sign-date">التاريخ: ${today}</div></div>
       <div class="doc-sign"><div class="doc-label">مدير الشركة</div><div class="sign-line"></div><div class="sign-name">فارس محمد — ${esc(WAAD.ownerTitle)}</div><div class="sign-date">التاريخ: ${today}</div></div>
     </div>
-    <div class="doc-foot">${esc(WAAD.name)} — ${esc(WAAD.sub)} · ${esc(WAAD.address)} · ${esc(WAAD.email)} · محفظة التحصيل: ${esc(WAAD.wallet)} · مستند رقم ${esc(d.number)}</div>
+    <div class="doc-foot">${esc(WAAD.name)} — ${esc(WAAD.sub)} · ${esc(WAAD.address)} · ${esc(WAAD.email)} · ${esc(WAAD.site)} · محفظة التحصيل: ${esc(WAAD.wallet)} · مستند رقم ${esc(d.number)}</div>
   </div>`;
 }
 function previewDoc(root) {
@@ -870,7 +870,7 @@ function profileData() {
 }
 function profilePrintHTML(p) {
   return `<div class="doc-print">
-    <div class="doc-head"><div><div class="doc-brand">${esc(WAAD.name)}</div><div class="doc-brand-sub">${esc(WAAD.sub)}</div></div>
+    <div class="doc-head"><div class="doc-brandbox"><img class="doc-lockup" src="${esc(WAAD.lockup)}" alt="شركة الوعد — AL WAAD TECHNOLOGY"><div class="doc-brand-sub">${esc(WAAD.address)} · ${esc(WAAD.email)} · ${esc(WAAD.site)}</div></div>
       <div class="doc-num"><div class="doc-kind">بروفايل الشركة</div><div class="doc-date">${esc(fmtDate(todayISO()))}</div></div></div>
     <div class="doc-tagline">${esc(p.tagline)}</div>
     <div class="doc-parties"><div><div class="doc-label">مين إحنا</div><div>${esc(p.about)}</div></div></div>
