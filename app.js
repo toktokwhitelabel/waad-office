@@ -327,6 +327,7 @@ function renderAll() {
   renderLegend();
   renderDemoBanner();
   renderStageMeta();
+  renderHomeBrief();
   if (currentView === '2d') render2D();
   if (office) office.update(officeState());
   maybeEod();
@@ -1863,6 +1864,115 @@ function openLiveWork() {
   `, { wide: true, after(root) { $$('[data-live]', root).forEach((b) => b.addEventListener('click', () => openLiveTask(b.dataset.live))); } });
 }
 
+// ---------------- شاشة النهاردة: أهم ٣ قرارات + أرقام الشهر ----------------
+function homeDecisions() {
+  const today = todayISO();
+  const tasks = visibleTasks();
+  const open = tasks.filter((t) => t.status !== 'done');
+  const out = [];
+
+  const invs = (S.invoices || []).filter((i) => !i.demo && i.status !== 'مدفوعة');
+  const lateInvs = invs.filter((i) => i.dueDate && i.dueDate < today);
+  if (lateInvs.length) {
+    const sum = lateInvs.reduce((a, i) => a + docTotal(i), 0);
+    out.push({ w: 120 + lateInvs.length, title: `${lateInvs.length} فاتورة متأخرة عن التحصيل`, why: `${money(sum)} مستحقة — محتاجة متابعة مع العميل`, cta: 'افتح الفواتير', go: 'docs' });
+  }
+
+  const blocked = open.filter((t) => t.blocked);
+  if (blocked.length) {
+    out.push({ w: 110 + blocked.length, title: `${blocked.length} مهمة متوقفة`, why: `محتاجة قرارك عشان ترجع تتحرك: ${blocked[0].title}`, cta: 'افتح لوحة المهام', go: 'tasks' });
+  }
+
+  const overdue = open.filter((t) => t.due && daysBetween(t.due, today) < 0);
+  if (overdue.length) {
+    out.push({ w: 100 + overdue.length, title: `${overdue.length} مهمة متأخرة`, why: `أقدمها: ${overdue[0].title} · ${fmtDate(overdue[0].due)}`, cta: 'افتح لوحة النهاردة', go: 'today' });
+  }
+
+  const quotes = (S.quotes || []).filter((q) => !q.demo && q.status === 'مُرسل');
+  if (quotes.length) {
+    out.push({ w: 90 + quotes.length, title: `${quotes.length} عرض سعر مستني رد`, why: `أقدمها: ${quotes[0].clientName || 'عميل'} · ${fmtDate(quotes[0].date)}`, cta: 'افتح العروض', go: 'docs' });
+  }
+
+  const stale = (S.leads || []).filter((l) => {
+    if (l.demo || l.stage === 'اتفقنا' || l.stage === 'خسرناه') return false;
+    const at = (l.lastContact || l.updatedAt || l.createdAt || '').slice(0, 10);
+    return at && daysBetween(at, today) > 7;
+  });
+  if (stale.length) {
+    out.push({ w: 80 + stale.length, title: `${stale.length} عميل محتمل بقاله أسبوع+ من غير متابعة`, why: `أقدمهم: ${stale[0].name}`, cta: 'افتح العملاء', go: 'leads' });
+  }
+
+  const noOwner = open.filter((t) => !t.ownerId);
+  if (noOwner.length) {
+    out.push({ w: 70 + noOwner.length, title: `${noOwner.length} مهمة من غير مسؤول`, why: 'مفيش حد مسؤول عنها — محتاجة توزيع', cta: 'افتح لوحة المهام', go: 'tasks' });
+  }
+
+  if (!currentPlan() && open.length) {
+    out.push({ w: 60, title: 'خطة النهاردة لسه ما اتعملتش', why: `${open.length} مهمة مفتوحة — ابدأ اليوم ووزّعها`, cta: 'ابدأ اليوم', go: 'start' });
+  }
+
+  return out.sort((a, b) => b.w - a.w).slice(0, 3);
+}
+
+function homeStat(label, value, sub, go) {
+  return `<button type="button" class="hb-stat" data-go="${esc(go)}">
+    <span class="hb-stat-value">${esc(value)}</span>
+    <span class="hb-stat-label">${esc(label)}</span>
+    ${sub ? `<span class="hb-stat-sub">${esc(sub)}</span>` : ''}
+  </button>`;
+}
+
+function renderHomeBrief() {
+  const el = $('#homeBrief');
+  if (!el) return;
+  const m = metricsSnapshot();
+  const decisions = homeDecisions();
+  const plan = currentPlan();
+  const stats = [
+    homeStat('دخل الشهر', m.income.total ? money(m.income.total) : '—', m.income.total ? `${m.income.invoices} فاتورة مدفوعة` : 'مفيش فواتير مسجلة الشهر ده', 'metrics'),
+    homeStat('عدد العملاء', m.clients.count ? String(m.clients.count) : '—', m.clients.count ? 'عملاء مسجلين' : 'لسه مفيش عملاء', 'metrics'),
+    homeStat('اشتراكات نشطة', m.subs.count == null ? '—' : String(m.subs.count), m.subs.count == null ? 'محتاجة تسجيل يدوي' : 'عيادات مشتركة', 'metrics'),
+    homeStat('أول عيادة اشتركت', m.firstClinic ? m.firstClinic.name : '—', m.firstClinic ? fmtDate(m.firstClinic.at) : 'محتاجة تسجيل يدوي', 'metrics'),
+  ].join('');
+
+  const rows = decisions.length
+    ? decisions.map((d) => `<div class="hb-item">
+        <div class="hb-item-text"><b>${esc(d.title)}</b><span>${esc(d.why)}</span></div>
+        <button type="button" class="btn tiny" data-go="${esc(d.go)}">${esc(d.cta)}</button>
+      </div>`).join('')
+    : `<div class="hb-empty">مفيش حاجة مستنية قرارك النهاردة — كل حاجة ماشية.</div>`;
+
+  el.innerHTML = `
+    <div class="hb-head">
+      <div>
+        <h2>النهاردة</h2>
+        <p>${esc(fmtDate(todayISO()))} · ${plan ? `خطة اليوم فيها ${plan.items.length} بند` : 'خطة اليوم لسه ما اتعملتش'}</p>
+      </div>
+      <button type="button" class="btn gold" data-go="${plan ? 'plan' : 'start'}">${plan ? 'افتح خطة النهاردة' : 'ابدأ اليوم'}</button>
+    </div>
+    <div class="hb-stats">${stats}</div>
+    <div class="hb-list">${rows}</div>
+  `;
+  el.hidden = false;
+}
+
+function wireHomeBrief() {
+  const el = $('#homeBrief');
+  if (!el) return;
+  el.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-go]');
+    if (!b) return;
+    const go = b.dataset.go;
+    if (go === 'metrics') return openMetrics();
+    if (go === 'docs') return openDocs();
+    if (go === 'tasks') return openBoard({ type: 'all' });
+    if (go === 'today') return openToday();
+    if (go === 'leads') return openLeads();
+    if (go === 'plan') return openDayPlan();
+    if (go === 'start') return openStartDayIntro();
+  });
+}
+
 // ---------------- تشغيل ----------------
 function setLayoutEdit(on) {
   layoutEdit = !!on;
@@ -1921,6 +2031,7 @@ async function loadFeed() {
 function boot() {
   wireAuth();
   wireTopbar();
+  wireHomeBrief();
   wireInstall();
   registerSW();
   window.addEventListener('hashchange', routeFromHash);

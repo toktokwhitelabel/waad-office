@@ -115,27 +115,52 @@ function makeAvatar(member, color) {
   const group = new THREE.Group();
   group.userData.memberId = member.id;
 
+  const hash = Array.from(String(member.id || member.name || 'x')).reduce((a, c) => a + c.charCodeAt(0), 0);
+  const shades = ['#1d6450', '#20594b', '#1a5a52', '#25614a', '#1e5f58'];
+  const shade = shades[hash % shades.length];
+  const pose = hash % 3;
   const skin = new THREE.MeshStandardMaterial({ color: 0xf0cfae, roughness: 0.72, metalness: 0.02 });
-  const bodyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: 0.55, metalness: 0.12, envMapIntensity: 0.7 });
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.5, 8, 16), bodyMat);
-  body.position.y = 0.72;
+  const bodyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(shade), roughness: 0.55, metalness: 0.1, envMapIntensity: 0.7 });
+  const trouserMat = new THREE.MeshStandardMaterial({ color: 0x14302a, roughness: 0.9 });
+
+  [-1, 1].forEach((side) => {
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.24, 4, 10), trouserMat);
+    leg.position.set(side * 0.1, 0.26, 0);
+    leg.castShadow = true;
+    leg.userData.memberId = member.id;
+    group.add(leg);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.07, 0.24), new THREE.MeshStandardMaterial({ color: 0x0d211c, roughness: 0.7 }));
+    shoe.position.set(side * 0.1, 0.035, 0.03);
+    group.add(shoe);
+  });
+
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.44, 8, 16), bodyMat);
+  body.position.y = 0.78;
   body.castShadow = true;
   body.userData.memberId = member.id;
   body.userData.isBody = true;
   group.add(body);
 
-  // كتفين + دراعات
-  const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), bodyMat);
-  shoulder.scale.set(1.05, 0.62, 0.9);
-  shoulder.position.y = 1.0;
+  const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.29, 16, 12), bodyMat);
+  shoulder.scale.set(1.08, 0.6, 0.92);
+  shoulder.position.y = 1.02;
   shoulder.castShadow = true;
   shoulder.userData.memberId = member.id;
   shoulder.userData.isBody = true;
   group.add(shoulder);
+
   [-1, 1].forEach((side) => {
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.34, 4, 10), bodyMat);
-    arm.position.set(side * 0.3, 0.8, 0.02);
-    arm.rotation.z = side * 0.16;
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.3, 4, 10), bodyMat);
+    if (pose === 0) {
+      arm.position.set(side * 0.28, 0.86, 0.12);
+      arm.rotation.set(-1.0, 0, side * 0.12);
+    } else if (pose === 1 && side === 1) {
+      arm.position.set(0.3, 0.95, 0.08);
+      arm.rotation.set(-1.35, 0, 0.12);
+    } else {
+      arm.position.set(side * 0.29, 0.78, 0.02);
+      arm.rotation.set(0, 0, side * 0.12);
+    }
     arm.castShadow = true;
     arm.userData.memberId = member.id;
     arm.userData.isBody = true;
@@ -143,7 +168,7 @@ function makeAvatar(member, color) {
   });
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.225, 22, 16), skin);
-  head.position.y = 1.32;
+  head.position.y = 1.34;
   head.castShadow = true;
   head.userData.memberId = member.id;
   group.add(head);
@@ -152,14 +177,14 @@ function makeAvatar(member, color) {
     new THREE.SphereGeometry(0.232, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.62),
     new THREE.MeshStandardMaterial({ color: 0x241a14, roughness: 0.85 })
   );
-  hair.position.y = 1.335;
+  hair.position.y = 1.355;
   hair.rotation.x = -0.16;
   hair.userData.memberId = member.id;
   group.add(hair);
 
   const collar = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.028, 8, 20), new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.35, metalness: 0.8 }));
   collar.rotation.x = Math.PI / 2;
-  collar.position.y = 1.12;
+  collar.position.y = 1.14;
   group.add(collar);
 
   // ظل ناعم تحت الأفاتار
