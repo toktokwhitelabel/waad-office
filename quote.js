@@ -330,6 +330,7 @@ export async function buildPdf(doc) {
     let first = true;
     while (y < canvas.height) {
       const h = Math.min(pageHpx, canvas.height - y);
+      if (!first && h < 24) break; // ما نضيفش صفحة فاضية في الآخر بسبب شريحة بكام بكسل
       const slice = document.createElement('canvas');
       slice.width = canvas.width;
       slice.height = h;
