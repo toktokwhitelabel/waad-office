@@ -8,6 +8,8 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
 let S = { members: [], departments: [], projects: [], tasks: [], handoffs: [], leads: [], quotes: [], invoices: [], requests: [], contracts: [], invites: [], layout: DB.DEFAULT_LAYOUTS };
+// جسر شاشة الجيب (pocket.js): الحالة الحقيقية للمكتب
+try { Object.defineProperty(window, 'OFFICE', { get: () => ({ state: S }), configurable: true }); } catch (e) { window.OFFICE = { state: S }; }
 let ME = null;
 let snapshot = null;
 let unsub = null;
@@ -2215,7 +2217,5 @@ function boot() {
   loadFeed();
   bootAuth();
 }
-
-window.OFFICE = { get state() { return S; }, persist, renderAll, toast };
 
 boot();
