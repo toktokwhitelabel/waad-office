@@ -1,11 +1,11 @@
 // app.js — شركة الوعد (Firebase Auth + Firestore)
-import * as DB from './data.js?v=20261210f';
+import * as DB from './data.js?v=20261210g';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
-let S = { members: [], departments: [], projects: [], tasks: [], handoffs: [], leads: [], quotes: [], invoices: [], invites: [], layout: DB.DEFAULT_LAYOUTS };
+let S = { members: [], departments: [], projects: [], tasks: [], handoffs: [], leads: [], quotes: [], invoices: [], contracts: [], invites: [], layout: DB.DEFAULT_LAYOUTS };
 let ME = null;
 let snapshot = null;
 let unsub = null;
@@ -602,7 +602,7 @@ function leadCard(l) {
     <div class="meta">${l.contact ? `<span class="chip">${esc(l.contact)}</span>` : ''}${l.service ? `<span class="chip">${esc(l.service)}</span>` : ''}<span class="chip">القيمة: ${esc(leadMoney(l.value))}</span></div>
     <div class="meta"><span class="chip">آخر تواصل: ${esc(fmtDate(l.lastContact))}</span><span class="chip ${late ? 'due-late' : isToday ? 'due-today' : ''}">${esc(l.nextStep || 'مفيش خطوة محددة')}${l.nextDate ? ' · ' + esc(fmtDate(l.nextDate)) : ''}</span></div>
     ${l.notes ? `<div class="meta"><span>${esc(l.notes)}</span></div>` : ''}
-    <div class="task-actions"><button type="button" class="btn tiny" data-lead="${l.id}">تعديل</button><button type="button" class="btn tiny gold" data-quote-lead="${l.id}">اعمل عرض سعر</button>${quoteOfLead(l.id) ? `<span class="chip">عرض: ${esc(quoteOfLead(l.id).number)}</span>` : ''}</div></div>`;
+    <div class="task-actions"><button type="button" class="btn tiny" data-lead="${l.id}">تعديل</button><button type="button" class="btn tiny gold" data-quote-lead="${l.id}">اعمل عرض سعر</button><button type="button" class="btn tiny" data-contract-lead="${l.id}">اعمل عقد</button>${quoteOfLead(l.id) ? `<span class="chip">عرض: ${esc(quoteOfLead(l.id).number)}</span>` : ''}</div></div>`;
 }
 function quoteOfLead(leadId) { return (S.quotes || []).find((q) => q.leadId === leadId); }
 function invoiceOfQuote(quoteId) { return (S.invoices || []).find((i) => i.quoteId === quoteId); }
@@ -638,6 +638,7 @@ function openLeads() {
     after(root) {
       $$('[data-lead]', root).forEach((b) => b.addEventListener('click', () => openLeadForm(b.dataset.lead)));
       $$('[data-quote-lead]', root).forEach((b) => b.addEventListener('click', () => openQuoteForm(null, b.dataset.quoteLead)));
+    $$('[data-contract-lead]', root).forEach((b) => b.addEventListener('click', () => openContractForm(null, b.dataset.contractLead)));
       const n = $('#newLead', root); if (n) n.addEventListener('click', () => openLeadForm(null));
     },
   });
@@ -746,7 +747,7 @@ function openDocs() {
   const invRows = invs.map((i) => `<div class="task"><h5>${esc(i.number)} · ${esc(i.clientName)}${i.demo ? ' <span class="badge demo">تجريبي</span>' : ''}</h5>
     <div class="meta"><span class="chip">${esc(money(docTotal(i)))}</span><span class="chip">استحقاق: ${esc(fmtDate(i.dueDate))}</span><span class="chip ${invoiceState(i).key === 'late' ? 'due-late' : invoiceState(i).key === 'due' ? 'due-today' : ''}">${esc(invoiceState(i).label)}</span></div>
     <div class="task-actions"><button type="button" class="btn tiny" data-open-invoice="${i.id}">فتح</button></div></div>`).join('');
-  openDrawer('العروض والفواتير', `${(S.quotes || []).length} عرض · ${invs.length} فاتورة`, `
+  openDrawer('العروض والفواتير', `${(S.quotes || []).length} عرض · ${invs.length} فاتورة · ${(S.contracts || []).length} اتفاقية`, `
     <div class="section"><h4>الملخص المالي</h4><div class="kv">
       <div class="kv-row">مستحقة: <strong>${esc(money(sum('due')))}</strong></div>
       <div class="kv-row">مدفوعة: <strong>${esc(money(sum('paid')))}</strong></div>
@@ -754,10 +755,12 @@ function openDocs() {
     </div></div>
     <div class="section"><h4>عروض الأسعار (${(S.quotes || []).length})</h4><div class="task-list">${quoteRows || '<p class="empty">مفيش عروض لسه — اعمل عرض من كارت العميل</p>'}</div></div>
     <div class="section"><h4>الفواتير (${invs.length})</h4><div class="task-list">${invRows || '<p class="empty">مفيش فواتير لسه</p>'}</div></div>
+    <div class="section"><h4>الاتفاقيات (${(S.contracts || []).length})</h4><div class="task-list">${(S.contracts || []).map((c) => `<div class="task"><h5>${esc(c.number)} · ${esc(c.clientName)}${c.demo ? ' <span class="badge demo">تجريبي</span>' : ''}</h5><div class="meta"><span class="chip">${esc(c.project || '—')}</span><span class="chip">${esc(fmtDate(c.date))}</span></div><div class="task-actions"><button type="button" class="btn tiny" data-open-contract="${c.id}">فتح</button></div></div>`).join('') || '<p class="empty">مفيش اتفاقيات لسه — اعمل عقد من كارت العميل</p>'}</div></div>
   `, { wide: true,
     after(root) {
       $$('[data-open-quote]', root).forEach((b) => b.addEventListener('click', () => openQuoteView(b.dataset.openQuote)));
       $$('[data-open-invoice]', root).forEach((b) => b.addEventListener('click', () => openInvoiceView(b.dataset.openInvoice)));
+      $$('[data-open-contract]', root).forEach((b) => b.addEventListener('click', () => openContractView(b.dataset.openContract)));
     },
   });
 }
@@ -933,6 +936,85 @@ function openProfileForm() {
       try { await DB.saveProfile(next); S.profile = next; toast('اتحفظ البروفايل'); openProfile(); }
       catch (e) { toast('الحفظ فشل: ' + (e.code || e.message || '')); }
     });
+  } });
+}
+
+// ---------------- العقود / اتفاقية الخدمة ----------------
+const CONTRACT_SECTIONS = [
+  { key: 'parties', title: '١) أطراف الاتفاقية', hint: 'الطرف الأول: شركة الوعد — المؤسس: فارس محمد — الشرقية، مصر — info@waadtech.com.\nالطرف الثاني: [اسم العميل] — [الشركة] — [العنوان] — [رقم الهوية / السجل التجاري].' },
+  { key: 'scope', title: '٢) نطاق العمل', hint: 'اكتب البنود اللي هتتسلّم بالتفصيل، وأي حاجة خارج النطاق.' },
+  { key: 'duration', title: '٣) المدة والجدول الزمني', hint: 'تاريخ البداية، تاريخ التسليم المتوقع، والمراحل.' },
+  { key: 'price', title: '٤) المقابل المالي والدفعة المقدمة', hint: 'المبلغ الإجمالي: ______ جنيه.\nالدفعة المقدمة: ______ جنيه (نسبة ______%).\nالباقي عند التسليم. التحويل على محفظة 01287218082 (فودافون كاش / إنستاباي).' },
+  { key: 'delivery', title: '٥) التسليم والاستلام', hint: 'شكل التسليم، مدة المراجعة، وإيه اللي يعتبر قبول.' },
+  { key: 'support', title: '٦) الدعم والصيانة', hint: 'مدة الدعم بعد التسليم، وإيه اللي داخل فيه.' },
+  { key: 'ip', title: '٧) الملكية الفكرية', hint: 'الكود والحقوق بتنتقل إمتى، والأصول اللي بتفضل مع الطرف الأول.' },
+  { key: 'confidentiality', title: '٨) السرية', hint: 'إيه اللي يعتبر سري ومدة الالتزام.' },
+  { key: 'termination', title: '٩) الإنهاء', hint: 'شروط الإنهاء، إشعار كام يوم، وتسوية المستحق.' },
+  { key: 'general', title: '١٠) أحكام عامة', hint: 'التعديلات بالكتابة، القانون الواجب التطبيق، وتسوية الخلافات.' },
+];
+function openContractForm(id, leadId) {
+  const isNew = !id;
+  const lead = S.leads.find((l) => l.id === leadId) || {};
+  const c = isNew
+    ? { id: DB.uid('c'), number: nextDocNumber(S.contracts, 'C'), leadId: leadId || '', clientName: lead.name || '', company: lead.company || '', project: lead.service || '', sections: {}, date: todayISO(), demo: !!lead.demo }
+    : S.contracts.find((x) => x.id === id);
+  const secs = c.sections || {};
+  openDrawer(isNew ? 'اتفاقية خدمة جديدة' : 'تعديل الاتفاقية', c.number, `
+    <div class="form-row"><div class="field"><label>اسم العميل</label><input id="cClient" value="${esc(c.clientName)}"></div><div class="field"><label>الشركة</label><input id="cCompany" value="${esc(c.company || '')}"></div></div>
+    <div class="field"><label>المشروع / الخدمة</label><input id="cProject" value="${esc(c.project || '')}"></div>
+    <p class="note">كل بند فاضي بيتطبع كسطر منقّط تملا فيه بإيدك. مفيش مبالغ أو شروط محطوطة من عندنا.</p>
+    ${CONTRACT_SECTIONS.map((s) => `<div class="field"><label>${esc(s.title)}</label><textarea id="c-${s.key}" rows="3" placeholder="${esc(s.hint)}">${esc(secs[s.key] || '')}</textarea></div>`).join('')}
+    <div class="form-actions"><button type="button" class="btn gold" id="cSave">احفظ وافتح الاتفاقية</button><button type="button" class="btn ghost" id="cBack">رجوع</button></div>
+  `, { wide: true, after(root) {
+    $('#cBack', root).addEventListener('click', openDocs);
+    $('#cSave', root).addEventListener('click', () => {
+      const sections = {};
+      CONTRACT_SECTIONS.forEach((s) => { sections[s.key] = $('#c-' + s.key, root).value.trim(); });
+      Object.assign(c, { clientName: $('#cClient', root).value.trim(), company: $('#cCompany', root).value.trim(), project: $('#cProject', root).value.trim(), sections });
+      if (!c.clientName) return toast('اكتب اسم العميل');
+      if (!S.contracts.some((x) => x.id === c.id)) S.contracts.push(c);
+      persist(); renderAll(); toast('اتحفظت الاتفاقية ' + c.number); openContractView(c.id);
+    });
+  } });
+}
+function contractPrintHTML(c) {
+  const secs = c.sections || {};
+  const today = fmtDate(todayISO());
+  const body = CONTRACT_SECTIONS.map((s) => `<div class="doc-clause"><div class="doc-clause-h">${esc(s.title)}</div>${secs[s.key] ? `<div class="doc-clause-b">${esc(secs[s.key]).replace(/\n/g, '<br>')}</div>` : '<div class="doc-blank"></div>'}</div>`).join('');
+  return `<div class="doc-print">
+    <div class="doc-head">
+      <div class="doc-brandbox"><img class="doc-lockup" src="${esc(WAAD.lockup)}" alt="شركة الوعد — AL WAAD TECHNOLOGY">
+        <div class="doc-brand-sub">${esc(WAAD.address)} · ${esc(WAAD.email)} · ${esc(WAAD.site)}</div></div>
+      <div class="doc-num"><div class="doc-kind">اتفاقية خدمة</div><div class="doc-no">${esc(c.number)}</div><div class="doc-date">${today}</div></div>
+    </div>
+    <div class="doc-parties">
+      <div><div class="doc-label">العميل</div><div>${esc(c.clientName || '—')}</div><div class="doc-muted">${esc(c.company || '')}</div></div>
+      <div><div class="doc-label">المشروع</div><div>${esc(c.project || '—')}</div></div>
+    </div>
+    ${body}
+    <div class="doc-signs">
+      <div class="doc-sign"><div class="doc-label">الطرف الأول</div><div class="sign-line"></div><div class="sign-name">فارس محمد — ${esc(WAAD.ownerTitle)}</div><div class="sign-date">التاريخ: ${today}</div></div>
+      <div class="doc-sign"><div class="doc-label">الطرف الثاني</div><div class="sign-line"></div><div class="sign-name">${esc(c.clientName || 'الاسم: ____________')}</div><div class="sign-date">التاريخ: ____________</div></div>
+    </div>
+    <div class="doc-foot">${esc(WAAD.name)} — ${esc(WAAD.sub)} · ${esc(WAAD.address)} · ${esc(WAAD.email)} · ${esc(WAAD.site)} · محفظة التحصيل: ${esc(WAAD.wallet)} · مستند رقم ${esc(c.number)}</div>
+  </div>`;
+}
+function openContractView(id) {
+  const c = (S.contracts || []).find((x) => x.id === id);
+  if (!c) return openDocs();
+  openDrawer('اتفاقية خدمة ' + c.number, `${c.clientName} · ${c.project || ''}`, `
+    ${contractPrintHTML(c)}
+    <div class="form-actions">
+      <button type="button" class="btn gold" id="cPrint">طباعة / PDF</button>
+      <button type="button" class="btn" id="cPreview">معاينة الطباعة</button>
+      <button type="button" class="btn tiny" id="cEdit">تعديل الاتفاقية</button>
+      <button type="button" class="btn ghost" id="cBack2">رجوع</button>
+    </div>
+  `, { wide: true, after(root) {
+    $('#cPrint', root).addEventListener('click', () => window.print());
+    $('#cPreview', root).addEventListener('click', () => previewDoc(root));
+    $('#cEdit', root).addEventListener('click', () => openContractForm(c.id));
+    $('#cBack2', root).addEventListener('click', openDocs);
   } });
 }
 
