@@ -1920,7 +1920,7 @@ function openLiveWork() {
 }
 
 // ---------------- كلّمه: طلب لموظف وخيط الرد ----------------
-const CONNECTED_EMPLOYEES = { 'u-ahmed': 1, 'u-sara': 1, 'u-mahmoud': 1, 'u-nour': 1 };
+const CONNECTED_EMPLOYEES = { 'paper-01': 1, 'paper-11': 1, 'paper-04': 1, 'paper-10': 1,  'u-ahmed': 1, 'u-sara': 1, 'u-mahmoud': 1, 'u-nour': 1 };
 const isConnectedEmployee = (m) => !!m && !!CONNECTED_EMPLOYEES[m.id];
 const requestsOf = (memberId) => (S.requests || []).filter((r) => r.memberId === memberId)
   .slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
