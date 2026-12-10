@@ -99,6 +99,15 @@ function makeAvatar(member, presenceColor) {
   ring.position.y = 0.02;
   group.add(ring);
 
+  // منطقة ضغط أوسع حول الشخص (شفافة) عشان الضغط على الأفاتار يبقى سهل على الموبايل والماوس
+  const hit = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.62, 0.62, 1.8, 10),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+  );
+  hit.position.y = 0.9;
+  hit.userData.memberId = member.id;
+  group.add(hit);
+
   const firstName = member.name.split(' ')[0];
   const label = makeLabel(firstName, { fontSize: 40, worldHeight: 0.44, bg: 'rgba(8,26,20,0.82)' });
   label.position.y = 1.95;
