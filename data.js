@@ -41,7 +41,7 @@ export const PRESENCE = [
   { id: 'offline', label: 'غير متصل', color: '#5b6b63' },
 ];
 export const LEAD_STAGES = ['جديد', 'تواصل أولي', 'عرض سعر', 'تفاوض', 'اتقفل - مكسب', 'اتقفل - خسارة'];
-export const KIND_LABEL = { employee: 'موظف حقيقي', demo: 'أفاتار تجريبي', ai: 'مساعد ذكاء اصطناعي' };
+export const KIND_LABEL = { employee: 'موظف', demo: 'أفاتار تجريبي', ai: 'مساعد ذكي (AI)' };
 export const PROJECT_STATUS = ['قيد التطوير', 'شغال', 'بانتظار العميل', 'متوقف'];
 
 export const statusOf = (id) => STATUSES.find((s) => s.id === id) || STATUSES[0];
@@ -49,12 +49,18 @@ export const presenceOf = (id) => PRESENCE.find((p) => p.id === id) || PRESENCE[
 
 // ---------- الأقسام والمشاريع الحقيقية ----------
 export const REAL_DEPARTMENTS = [
-  { id: 'd-admin', name: 'الإدارة', color: '#c9a227', x: -8.5, z: 1.8 },
-  { id: 'd-dev', name: 'تطوير التطبيقات', color: '#4a86d8', x: -2.8, z: 1.8 },
-  { id: 'd-store', name: 'المتجر', color: '#d9834a', x: 2.9, z: 1.8 },
-  { id: 'd-content', name: 'المحتوى/القنوات', color: '#8a7cf6', x: 8.6, z: 1.8 },
-  { id: 'd-sales', name: 'المبيعات', color: '#3fae86', x: -5.2, z: -5.2 },
-  { id: 'd-support', name: 'خدمة العملاء', color: '#e2604a', x: 1.5, z: -5.2 },
+  { id: 'd-admin', name: 'الإدارة', color: '#c9a227', x: -9.6, z: 3.6 },
+  { id: 'd-dev', name: 'تطوير التطبيقات', color: '#4a86d8', x: -3.2, z: 3.6 },
+  { id: 'd-store', name: 'المتجر', color: '#d9834a', x: 3.2, z: 3.6 },
+  { id: 'd-content', name: 'المحتوى/القنوات', color: '#8a7cf6', x: 9.6, z: 3.6 },
+  { id: 'd-sales', name: 'المبيعات', color: '#3fae86', x: -9.6, z: -1.6 },
+  { id: 'd-support', name: 'خدمة العملاء', color: '#e2604a', x: -3.2, z: -1.6 },
+  { id: 'd-marketing', name: 'التسويق والإعلانات', color: '#e2b04a', x: 3.2, z: -1.6 },
+  { id: 'd-finance', name: 'المالية والحسابات', color: '#5fb3a1', x: 9.6, z: -1.6 },
+  { id: 'd-qa', name: 'الجودة والاختبار', color: '#b07cf6', x: -9.6, z: -6.8 },
+  { id: 'd-tech', name: 'الدعم الفني', color: '#4a9fd8', x: -3.2, z: -6.8 },
+  { id: 'd-design', name: 'التصميم', color: '#e26a9a', x: 3.2, z: -6.8 },
+  { id: 'd-hr', name: 'الموارد البشرية', color: '#9db3a9', x: 9.6, z: -6.8 },
 ];
 
 export const REAL_PROJECTS = [
@@ -70,9 +76,9 @@ export const REAL_PROJECTS = [
 ];
 
 const DEFAULT_LAYOUT = {
-  meetingRoom: { x: 6.5, z: -5.2 },
-  board: { x: 11, z: -6.6 },
-  reception: { x: 0, z: 6.6 },
+  meetingRoom: { x: 2, z: -10.8 },
+  board: { x: 11.5, z: -11.6 },
+  reception: { x: 0, z: 8.8 },
 };
 
 // ---------- المصادقة ----------
