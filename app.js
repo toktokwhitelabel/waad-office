@@ -1,96 +1,191 @@
-// app.js — واجهة المكتب الافتراضي لشركة الوعد
+// app.js — المكتب الافتراضي لشركة الوعد (Firebase Auth + Firestore)
 import * as DB from './data.js';
 
-const $ = (sel, root = document) => root.querySelector(sel);
-const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const clone = (o) => JSON.parse(JSON.stringify(o));
 
-let S = DB.load();
-let currentView = '3d';
+let S = { members: [], departments: [], projects: [], tasks: [], handoffs: [], leads: [], invites: [], layout: DB.DEFAULT_LAYOUTS };
+let ME = null;
+let snapshot = null;
+let unsub = null;
 let office = null;
+let currentView = '3d';
 let boardFilter = { type: 'all', id: null };
 let layoutEdit = false;
 
 const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const todayISO = () => new Date().toISOString().slice(0, 10);
+const nowISO = () => new Date().toISOString();
 
-function esc(s) {
-  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-function todayISO() {
-  return new Date().toISOString().slice(0, 10);
-}
 function fmtDate(iso) {
   if (!iso) return '—';
-  const d = new Date(iso + 'T00:00:00');
-  if (isNaN(d)) return iso;
-  return `${d.getDate()} ${AR_MONTHS[d.getMonth()]}`;
+  const d = new Date(String(iso).slice(0, 10) + 'T00:00:00');
+  return isNaN(d) ? iso : `${d.getDate()} ${AR_MONTHS[d.getMonth()]}`;
 }
 function fmtDateTime(iso) {
   if (!iso) return '—';
   const d = new Date(iso);
   if (isNaN(d)) return iso;
-  return `${fmtDate(d.toISOString().slice(0, 10))} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return `${fmtDate(iso)} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
-function daysBetween(a, b) {
-  const d1 = new Date(a + 'T00:00:00');
-  const d2 = new Date(b + 'T00:00:00');
-  return Math.round((d1 - d2) / 86400000);
-}
-function dueInfo(task) {
-  if (task.status === 'done' || !task.due) return null;
-  const diff = daysBetween(task.due, todayISO());
+const daysBetween = (a, b) => Math.round((new Date(a + 'T00:00:00') - new Date(b + 'T00:00:00')) / 86400000);
+function dueInfo(t) {
+  if (t.status === 'done' || !t.due) return null;
+  const diff = daysBetween(t.due, todayISO());
   if (diff < 0) return { cls: 'due-late', label: `متأخر ${Math.abs(diff)} يوم` };
   if (diff === 0) return { cls: 'due-today', label: 'مستحق النهاردة' };
   if (diff === 1) return { cls: '', label: 'بكرة' };
   return { cls: '', label: `بعد ${diff} يوم` };
 }
-function memberById(id) {
-  return S.members.find((m) => m.id === id);
-}
-function deptById(id) {
-  return S.departments.find((d) => d.id === id);
-}
-function me() {
-  return memberById(S.currentUserId) || S.members.find((m) => m.isOwner) || S.members[0];
-}
-function isOwner() {
-  return Boolean(me() && me().isOwner);
-}
+const memberById = (id) => S.members.find((m) => m.id === id);
+const deptById = (id) => S.departments.find((d) => d.id === id);
+const me = () => ME;
+const isOwner = () => Boolean(ME && (ME.isOwner || ME.role === 'owner'));
 function canSeeLeads() {
-  const m = me();
-  if (!m) return false;
-  if (m.isOwner) return true;
-  const dept = deptById(m.departmentId);
-  return Boolean(dept && dept.name.includes('مبيعات'));
+  if (!ME) return false;
+  if (isOwner()) return true;
+  const d = deptById(ME.departmentId);
+  return Boolean(d && d.name.includes('مبيعات'));
 }
 function visibleTasks() {
-  const m = me();
-  if (!m) return [];
-  if (m.isOwner) return S.tasks;
-  return S.tasks.filter((t) => t.ownerId === m.id || t.departmentId === m.departmentId);
+  if (!ME) return [];
+  if (isOwner()) return S.tasks;
+  return S.tasks.filter((t) => t.ownerId === ME.id || t.departmentId === ME.departmentId);
 }
-function persist() {
-  DB.save();
+const presenceColor = (id) => (DB.presenceOf(id) || {}).color || '#5b6b63';
+
+let persistTimer = null;
+async function persist() {
+  const prev = snapshot;
+  const next = clone(S);
+  snapshot = next;
+  clearTimeout(persistTimer);
+  persistTimer = setTimeout(async () => {
+    try {
+      await DB.persistDiff(prev, next);
+    } catch (e) {
+      console.error('persist', e);
+      toast('الحفظ في السحابة فشل: ' + (e.code || e.message || ''));
+    }
+  }, 150);
 }
+
 function toast(msg) {
-  const wrap = $('#toastWrap');
   const t = document.createElement('div');
   t.className = 'toast';
   t.textContent = msg;
-  wrap.appendChild(t);
-  setTimeout(() => t.remove(), 3200);
-}
-function presenceColor(id) {
-  return (DB.presenceOf(id) || {}).color || '#5b6b63';
+  $('#toastWrap').appendChild(t);
+  setTimeout(() => t.remove(), 3600);
 }
 function avatarChip(m, size = 34) {
   const initials = (m.name || '؟').trim().split(' ').slice(0, 2).map((w) => w[0]).join('');
-  return `<span class="person-avatar" style="width:${size}px;height:${size}px;border-radius:${Math.round(size / 3.4)}px;background:${m.color};font-size:${Math.round(size / 2.6)}px">${esc(initials)}</span>`;
+  return `<span class="person-avatar" style="width:${size}px;height:${size}px;border-radius:${Math.round(size / 3.4)}px;background:${m.color || '#4a86d8'};font-size:${Math.round(size / 2.6)}px">${esc(initials)}</span>`;
 }
 function kindBadge(m) {
   const cls = m.kind === 'employee' ? 'emp' : m.kind === 'ai' ? 'ai' : 'demo';
-  let label = DB.KIND_LABEL[m.kind] || m.kind;
+  let label = DB.KIND_LABEL[m.kind] || m.kind || 'موظف';
+  if (m.isOwner) label = 'المالك';
   if (m.kind === 'ai') label += m.connected ? ' · متصل' : ' · غير متصل';
   return `<span class="badge ${cls}">${esc(label)}</span>`;
+}
+
+// ---------------- المصادقة ----------------
+function showAuth(message) {
+  $('#appRoot').hidden = true;
+  $('#authScreen').hidden = false;
+  if (message) { $('#authMsg').textContent = message; $('#authMsg').hidden = false; }
+  else $('#authMsg').hidden = true;
+}
+function showApp() {
+  $('#authScreen').hidden = true;
+  $('#appRoot').hidden = false;
+}
+
+function wireAuth() {
+  let mode = 'login';
+  const setMode = (m) => {
+    mode = m;
+    $('#authTitle').textContent = m === 'login' ? 'تسجيل الدخول' : 'إنشاء حساب';
+    $('#authNameWrap').hidden = m === 'login';
+    $('#authSubmit').textContent = m === 'login' ? 'دخول' : 'أنشئ الحساب';
+    $('#authSwitch').textContent = m === 'login' ? 'معنديش حساب — إنشاء حساب بدعوة' : 'عندي حساب — دخول';
+    $('#authMsg').hidden = true;
+  };
+  $('#authSwitch').addEventListener('click', () => setMode(mode === 'login' ? 'signup' : 'login'));
+  $('#authForgot').addEventListener('click', async () => {
+    const email = $('#authEmail').value.trim();
+    if (!email) return authMsg('اكتب الإيميل الأول');
+    try { await DB.resetPassword(email); authMsg('بعتنالك لينك تغيير كلمة السر على الإيميل.'); }
+    catch (e) { authMsg('مش قادر أبعت اللينك: ' + (e.code || e.message)); }
+  });
+  $('#authForm').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const email = $('#authEmail').value.trim();
+    const pass = $('#authPass').value;
+    const name = $('#authName').value.trim();
+    try {
+      $('#authSubmit').disabled = true;
+      if (mode === 'login') await DB.login(email, pass);
+      else {
+        // بنعمل الحساب الأول، وبعدين بنتحقق من الدعوة (القواعد بتمنع أي وصول من غير دعوة)
+        await DB.signUp(email, pass, name);
+      }
+    } catch (e) {
+      const map = { 'auth/invalid-credential': 'الإيميل أو الباسورد غلط', 'auth/wrong-password': 'الباسورد غلط', 'auth/user-not-found': 'مفيش حساب بالإيميل ده', 'auth/email-already-in-use': 'الإيميل ده عليه حساب بالفعل — جرّب تسجيل الدخول', 'auth/weak-password': 'الباسورد لازم 6 حروف على الأقل', 'auth/invalid-email': 'الإيميل مش صحيح' };
+      authMsg(map[e.code] || ('مشكلة في الدخول: ' + (e.code || e.message)));
+    } finally {
+      $('#authSubmit').disabled = false;
+    }
+  });
+  setMode('login');
+}
+function authMsg(text) {
+  const el = $('#authMsg');
+  el.textContent = text;
+  el.hidden = false;
+}
+
+async function bootAuth() {
+  DB.onUser(async (user) => {
+    if (!user) { ME = null; showAuth(); return; }
+    try {
+      let m = await DB.getMember(user.uid);
+      if (!m) {
+        const email = (user.email || '').toLowerCase();
+        const inv = await DB.getInvite(email);
+        if (email === DB.OWNER_EMAIL.toLowerCase()) {
+          m = await DB.createMemberDoc(user, 'فارس محمد');
+          await DB.seedOfficeIfEmpty();
+        } else if (inv) {
+          m = await DB.createMemberDoc(user, inv.name || '', { departmentId: inv.departmentId, title: inv.title });
+          await DB.removeInvite(email);
+        } else {
+          await DB.logout();
+          showAuth('الحساب ده مش متضاف لفريق الوعد. اطلب من فارس يضيف إيميلك من الإعدادات.');
+          return;
+        }
+      }
+      ME = m;
+      if (unsub) unsub();
+      const scoped = ME.isOwner ? null : { memberOnly: true, uid: ME.id };
+      unsub = DB.subscribeOffice((st) => {
+        S = Object.assign({}, S, st);
+        if (!S.layout) S.layout = DB.DEFAULT_LAYOUTS;
+        snapshot = clone(S);
+        if (ME) {
+          const fresh = S.members.find((x) => x.id === ME.id);
+          if (fresh) ME = fresh;
+        }
+        showApp();
+        renderAll();
+      }, scoped);
+    } catch (e) {
+      console.error('boot', e);
+      showAuth('حصلت مشكلة في تحميل بياناتك: ' + (e.code || e.message));
+    }
+  });
 }
 
 // ---------------- drawer ----------------
@@ -101,156 +196,94 @@ function closeDrawer() {
   if (office) office.setSelected(null);
 }
 function openDrawer(title, subtitle, bodyHTML, opts = {}) {
-  const drawer = $('#drawer');
-  drawer.innerHTML = `
-    <div class="drawer-head">
-      <div>
-        <h2>${esc(title)}</h2>
-        <p>${esc(subtitle || '')}</p>
-      </div>
-      <button type="button" class="icon-btn" id="drawerClose" aria-label="إغلاق">✕</button>
-    </div>
-    <div class="drawer-body">${bodyHTML}</div>`;
-  drawer.hidden = false;
+  const d = $('#drawer');
+  d.innerHTML = `<div class="drawer-head"><div><h2>${esc(title)}</h2><p>${esc(subtitle || '')}</p></div><button type="button" class="icon-btn" id="drawerClose" aria-label="إغلاق">✕</button></div><div class="drawer-body">${bodyHTML}</div>`;
+  d.hidden = false;
   $('#scrim').hidden = false;
   $('#drawerClose').addEventListener('click', closeDrawer);
-  drawer.scrollTop = 0;
-  if (opts.after) opts.after(drawer);
+  d.scrollTop = 0;
+  if (opts.after) opts.after(d);
 }
 
-// ---------------- header / sidebar ----------------
-function renderUserSelect() {
-  const sel = $('#userSelect');
-  const accounts = S.members.filter((m) => m.kind === 'employee' || m.isOwner);
-  const demos = S.members.filter((m) => m.kind === 'demo');
-  const opts = [];
-  accounts.forEach((m) => opts.push(`<option value="${m.id}" ${m.id === S.currentUserId ? 'selected' : ''}>${esc(m.name)}${m.isOwner ? ' (المالك)' : ''}</option>`));
-  if (demos.length) {
-    opts.push('<optgroup label="معاينة كأفاتار تجريبي">');
-    demos.forEach((m) => opts.push(`<option value="${m.id}" ${m.id === S.currentUserId ? 'selected' : ''}>${esc(m.name)} — ${esc(m.title)}</option>`));
-    opts.push('</optgroup>');
-  }
-  sel.innerHTML = opts.join('');
+// ---------------- الهيدر والسايدبار ----------------
+function renderHeader() {
+  const label = ME ? `${ME.name}${isOwner() ? ' (المالك)' : ''}` : '';
+  $('#whoami').textContent = label;
+  $('#roleNote').textContent = isOwner() ? 'عندك كل الصلاحيات' : 'بتشوف شغلك وقسمك بس';
 }
-
+function renderLegend() {
+  $('#legend').innerHTML = DB.PRESENCE.map((p) => `<span><i style="background:${p.color}"></i>${esc(p.label)}</span>`).join('');
+}
 function renderSidebar() {
-  const sb = $('#sidebar');
-  const m = me();
   const tasks = visibleTasks();
   const deptRows = S.departments.map((d) => {
     const people = S.members.filter((x) => x.departmentId === d.id).length;
     const open = tasks.filter((t) => t.departmentId === d.id && t.status !== 'done').length;
-    return `<button type="button" class="nav-item" data-dept="${d.id}">
-      <span class="dot" style="background:${d.color}"></span>
-      <span>${esc(d.name)}</span>
-      <span class="count">${people} شخص · ${open} مهمة</span>
-    </button>`;
+    return `<button type="button" class="nav-item" data-dept="${d.id}"><span class="dot" style="background:${d.color}"></span><span>${esc(d.name)}</span><span class="count">${people} شخص · ${open} مهمة</span></button>`;
   }).join('');
-
   const peopleRows = S.members.map((p) => {
     const open = tasks.filter((t) => t.ownerId === p.id && t.status !== 'done').length;
-    return `<button type="button" class="nav-item" data-member="${p.id}">
-      <span class="dot" style="background:${presenceColor(p.presence)}"></span>
-      <span>${esc(p.name)}</span>
-      <span class="count">${p.kind === 'ai' ? 'مساعد' : open + ' مهمة'}</span>
-    </button>`;
+    return `<button type="button" class="nav-item" data-member="${p.id}"><span class="dot" style="background:${presenceColor(p.presence)}"></span><span>${esc(p.name)}</span><span class="count">${p.kind === 'ai' ? 'مساعد' : open + ' مهمة'}</span></button>`;
+  }).join('');
+  const projectRows = S.projects.map((p) => {
+    const open = tasks.filter((t) => t.project === p.name && t.status !== 'done').length;
+    return `<button type="button" class="nav-item" data-project="${p.id}"><span class="dot" style="background:${p.status === 'شغال' ? '#3fae86' : p.status === 'متوقف' ? '#e2604a' : '#c9a227'}"></span><span>${esc(p.name)}</span><span class="count">${open} مفتوحة</span></button>`;
   }).join('');
 
-  sb.innerHTML = `
-    <div class="side-block">
-      <h3>تنقّل سريع</h3>
-      <div class="nav-list">
-        <button type="button" class="nav-item" data-open="today"><span class="dot" style="background:#c9a227"></span><span>لوحة النهاردة</span><span class="count">${overdueCount() + todayCount()} تحتاج نظر</span></button>
-        <button type="button" class="nav-item" data-open="tasks"><span class="dot" style="background:#4a86d8"></span><span>لوحة المهام</span><span class="count">${tasks.filter((t) => t.status !== 'done').length} مفتوحة</span></button>
-        ${canSeeLeads() ? `<button type="button" class="nav-item" data-open="leads"><span class="dot" style="background:#d9834a"></span><span>العملاء المحتملون</span><span class="count">${S.leads.length}</span></button>` : ''}
-        ${isOwner() ? `<button type="button" class="nav-item" data-open="settings"><span class="dot" style="background:#9db3a9"></span><span>الإعدادات</span><span class="count">المالك</span></button>` : ''}
-      </div>
-    </div>
-    <div class="side-block">
-      <h3>الأقسام</h3>
-      <div class="nav-list">${deptRows || '<p class="empty">مفيش أقسام</p>'}</div>
-    </div>
-    <div class="side-block">
-      <h3>الفريق (${S.members.length})</h3>
-      <div class="nav-list">${peopleRows || '<p class="empty">مفيش أعضاء</p>'}</div>
-    </div>
-    <div class="side-block">
-      <p class="note">${esc(m ? m.name : '')} داخل كـ ${esc(m ? m.title : '')} · ${isOwner() ? 'عندك كل الصلاحيات' : 'بتشوف شغلك وقسمك بس'}</p>
-    </div>`;
+  $('#sidebar').innerHTML = `
+    <div class="side-block"><h3>تنقّل سريع</h3><div class="nav-list">
+      <button type="button" class="nav-item" data-open="today"><span class="dot" style="background:#c9a227"></span><span>لوحة النهاردة</span><span class="count">${overdueCount() + todayCount()} تحتاج نظر</span></button>
+      <button type="button" class="nav-item" data-open="tasks"><span class="dot" style="background:#4a86d8"></span><span>لوحة المهام</span><span class="count">${tasks.filter((t) => t.status !== 'done').length} مفتوحة</span></button>
+      <button type="button" class="nav-item" data-open="projects"><span class="dot" style="background:#8a7cf6"></span><span>المشاريع</span><span class="count">${S.projects.length}</span></button>
+      ${canSeeLeads() ? `<button type="button" class="nav-item" data-open="leads"><span class="dot" style="background:#d9834a"></span><span>العملاء المحتملون</span><span class="count">${S.leads.length}</span></button>` : ''}
+      ${isOwner() ? `<button type="button" class="nav-item" data-open="settings"><span class="dot" style="background:#9db3a9"></span><span>الإعدادات</span><span class="count">المالك</span></button>` : ''}
+    </div></div>
+    <div class="side-block"><h3>الأقسام</h3><div class="nav-list">${deptRows || '<p class="empty">مفيش أقسام</p>'}</div></div>
+    <div class="side-block"><h3>المشاريع</h3><div class="nav-list">${projectRows || '<p class="empty">مفيش مشاريع</p>'}</div></div>
+    <div class="side-block"><h3>الفريق (${S.members.length})</h3><div class="nav-list">${peopleRows || '<p class="empty">مفيش أعضاء غيرك</p>'}</div></div>
+    <div class="side-block"><p class="note">${esc(ME ? ME.name : '')} — ${esc(ME ? ME.title : '')} · ${isOwner() ? 'كل الصلاحيات' : 'شغلك وقسمك بس'}</p></div>`;
 
-  $$('[data-dept]', sb).forEach((b) => b.addEventListener('click', () => {
-    openDepartment(b.dataset.dept);
-    if (currentView === '3d' && office) office.focusDepartment(b.dataset.dept);
+  $$('[data-dept]', $('#sidebar')).forEach((b) => b.addEventListener('click', () => { openDepartment(b.dataset.dept); if (currentView === '3d' && office) office.focusDepartment(b.dataset.dept); }));
+  $$('[data-member]', $('#sidebar')).forEach((b) => b.addEventListener('click', () => { openPerson(b.dataset.member); if (currentView === '3d' && office) office.focusMember(b.dataset.member); }));
+  $$('[data-project]', $('#sidebar')).forEach((b) => b.addEventListener('click', () => openProject(b.dataset.project)));
+  $$('[data-open]', $('#sidebar')).forEach((b) => b.addEventListener('click', () => {
+    const w = b.dataset.open;
+    if (w === 'today') openToday();
+    if (w === 'tasks') openBoard({ type: 'all' });
+    if (w === 'projects') openProjects();
+    if (w === 'leads') openLeads();
+    if (w === 'settings') openSettings();
   }));
-  $$('[data-member]', sb).forEach((b) => b.addEventListener('click', () => {
-    openPerson(b.dataset.member);
-    if (currentView === '3d' && office) office.focusMember(b.dataset.member);
-  }));
-  $$('[data-open]', sb).forEach((b) => b.addEventListener('click', () => {
-    const what = b.dataset.open;
-    if (what === 'today') openToday();
-    if (what === 'tasks') openBoard({ type: 'all' });
-    if (what === 'leads') openLeads();
-    if (what === 'settings') openSettings();
-  }));
-}
-
-function renderLegend() {
-  $('#legend').innerHTML = DB.PRESENCE.map((p) => `<span><i style="background:${p.color}"></i>${esc(p.label)}</span>`).join('');
 }
 
 function renderDemoBanner() {
-  const banner = $('#demoBanner');
-  const hasDemo = S.members.some((m) => m.demo) || S.meta.demo;
-  if (!hasDemo) {
-    banner.hidden = true;
-    return;
-  }
-  banner.hidden = false;
-  $('#demoBannerText').textContent = 'بيانات تجريبية للعرض — الفريق والمهام والعملاء المحتملين دول مش أشخاص حقيقيين. تقدر تمسحهم وتضيف فريقك الحقيقي من الإعدادات.';
+  const hasDemo = S.tasks.some((t) => t.demo) || S.leads.some((l) => l.demo) || S.members.some((m) => m.demo);
+  $('#demoBanner').hidden = !hasDemo;
+  if (hasDemo) $('#demoBannerText').textContent = 'في بيانات تجريبية معلّمة (مهام/عملاء) للعرض بس — مش شغل حقيقي. تقدر تمسحها من هنا أو من الإعدادات.';
 }
 
 function renderStageMeta() {
   $('#stageTitle').textContent = currentView === '3d' ? 'المكتب' : 'لوحة 2D';
-  $('#stageHint').textContent = currentView === '3d'
-    ? 'اسحب للدوران · عجلة الماوس للتقريب · اضغط على أفاتار يفتح كارت الشخص'
-    : 'اضغط على أي شخص أو قسم — نفس وظائف نسخة 3D';
+  $('#stageHint').textContent = currentView === '3d' ? 'اسحب للدوران · عجلة الماوس للتقريب · اضغط على أفاتار يفتح كارت الشخص' : 'اضغط على أي شخص أو قسم — نفس وظائف نسخة 3D';
 }
 
 function render2D() {
-  const plan = $('#plan');
   const tasks = visibleTasks();
   const zones = S.departments.map((d) => {
     const people = S.members.filter((m) => m.departmentId === d.id);
     const open = tasks.filter((t) => t.departmentId === d.id && t.status !== 'done').length;
-    const chips = people.map((p) => `
-      <button type="button" class="person-chip" data-member="${p.id}">
-        <span class="av" style="background:${p.color}">${esc((p.name || '؟')[0])}</span>
-        <span>${esc(p.name.split(' ')[0])}</span>
-        <span class="pres" style="background:${presenceColor(p.presence)}"></span>
-      </button>`).join('') || '<span class="sub">مفيش أعضاء</span>';
-    return `<div class="zone" data-zone="${d.id}">
-      <div class="zone-head"><span class="dot" style="background:${d.color}"></span><span>${esc(d.name)}</span><span class="count">${open} مهمة مفتوحة</span></div>
-      <div class="people-row">${chips}</div>
-    </div>`;
+    const chips = people.map((p) => `<button type="button" class="person-chip" data-member="${p.id}"><span class="av" style="background:${p.color || '#4a86d8'}">${esc((p.name || '؟')[0])}</span><span>${esc((p.name || '').split(' ')[0])}</span><span class="pres" style="background:${presenceColor(p.presence)}"></span></button>`).join('') || '<span class="sub">مفيش أعضاء — دور شاغر</span>';
+    return `<div class="zone" data-zone="${d.id}"><div class="zone-head"><span class="dot" style="background:${d.color}"></span><span>${esc(d.name)}</span><span class="count">${open} مهمة مفتوحة</span></div><div class="people-row">${chips}</div></div>`;
   }).join('');
-
-  plan.innerHTML = zones + `
-    <div class="zone room" data-zone="meeting">
-      <div class="zone-head"><span class="dot" style="background:#2f6f9e"></span><span>غرفة الاجتماعات</span><span class="count">للقرارات والمراجعة</span></div>
-      <div class="people-row"><button type="button" class="person-chip" data-open="tasks"><span class="av" style="background:#2f6f9e">📋</span><span>افتح لوحة المهام</span></button></div>
-    </div>`;
-
-  $$('[data-member]', plan).forEach((b) => b.addEventListener('click', () => openPerson(b.dataset.member)));
-  $$('[data-zone]', plan).forEach((b) => b.addEventListener('click', (ev) => {
-    if (ev.target.closest('[data-member]')) return;
-    openDepartment(b.dataset.zone);
-  }));
-  $$('[data-open]', plan).forEach((b) => b.addEventListener('click', () => openBoard({ type: 'all' })));
+  $('#plan').innerHTML = zones + `<div class="zone room" data-zone="meeting"><div class="zone-head"><span class="dot" style="background:#2f6f9e"></span><span>غرفة الاجتماعات</span><span class="count">للقرارات والمراجعة</span></div><div class="people-row"><button type="button" class="person-chip" data-open="tasks"><span class="av" style="background:#2f6f9e">📋</span><span>لوحة المهام</span></button></div></div>`;
+  $$('[data-member]', $('#plan')).forEach((b) => b.addEventListener('click', () => openPerson(b.dataset.member)));
+  $$('[data-zone]', $('#plan')).forEach((b) => b.addEventListener('click', (ev) => { if (!ev.target.closest('[data-member]')) openDepartment(b.dataset.zone); }));
+  $$('[data-open]', $('#plan')).forEach((b) => b.addEventListener('click', () => openBoard({ type: 'all' })));
 }
 
 function renderAll() {
-  renderUserSelect();
+  if (!ME) return;
+  renderHeader();
   renderSidebar();
   renderLegend();
   renderDemoBanner();
@@ -277,85 +310,32 @@ function openPerson(id) {
   const dept = deptById(m.departmentId);
   const open = S.tasks.filter((t) => t.ownerId === id && t.status !== 'done');
   const done = S.tasks.filter((t) => t.ownerId === id && t.status === 'done');
-  const canEditPerson = isOwner();
-  const canSetPresence = isOwner() || m.id === me().id;
+  const canSetPresence = isOwner() || m.id === ME.id;
   const handoffs = S.handoffs.filter((h) => h.fromId === id || h.toId === id).slice(-4).reverse();
-
-  const presenceBtns = DB.PRESENCE.map((p) => `
-    <button type="button" data-presence="${p.id}" class="${m.presence === p.id ? 'on' : ''}" ${canSetPresence ? '' : 'disabled'}>${esc(p.label)}</button>`).join('');
-
+  const presenceBtns = DB.PRESENCE.map((p) => `<button type="button" data-presence="${p.id}" class="${m.presence === p.id ? 'on' : ''}" ${canSetPresence ? '' : 'disabled'}>${esc(p.label)}</button>`).join('');
   const taskRows = open.length ? open.map((t) => {
-    const st = DB.statusOf(t.status);
-    const due = dueInfo(t);
-    return `<div class="task">
-      <h5>${esc(t.title)}</h5>
-      <div class="meta">
-        <span class="chip">${esc(t.project)}</span>
-        <span class="chip" style="color:${st.color}">${esc(st.label)}</span>
-        ${due ? `<span class="chip ${due.cls}">${esc(due.label)} · ${esc(fmtDate(t.due))}</span>` : ''}
-      </div>
-      <div class="task-actions"><button type="button" class="btn tiny" data-task="${t.id}">فتح المهمة</button></div>
-    </div>`;
+    const st = DB.statusOf(t.status); const due = dueInfo(t);
+    return `<div class="task"><h5>${esc(t.title)}</h5><div class="meta"><span class="chip">${esc(t.project || '—')}</span><span class="chip" style="color:${st.color}">${esc(st.label)}</span>${due ? `<span class="chip ${due.cls}">${esc(due.label)} · ${esc(fmtDate(t.due))}</span>` : ''}</div><div class="task-actions"><button type="button" class="btn tiny" data-task="${t.id}">فتح المهمة</button></div></div>`;
   }).join('') : '<p class="empty">مفيش مهام مفتوحة على الشخص ده</p>';
-
   const handoffRows = handoffs.length ? handoffs.map((h) => {
-    const from = memberById(h.fromId);
-    const to = memberById(h.toId);
-    return `<div class="tl-item"><div>${esc(from ? from.name : '؟')} سلّم لـ ${esc(to ? to.name : '؟')}</div>
-      <div>${esc(h.delivered)}</div><div class="when">${esc(fmtDateTime(h.at))}</div></div>`;
+    const f = memberById(h.fromId); const to = memberById(h.toId);
+    return `<div class="tl-item"><div>${esc(f ? f.name : '؟')} سلّم لـ ${esc(to ? to.name : '؟')}</div><div>${esc(h.delivered)}</div><div class="when">${esc(fmtDateTime(h.at))}</div></div>`;
   }).join('') : '<p class="empty">مفيش تسليمات مسجلة</p>';
 
   openDrawer(m.name, `${m.title} · ${dept ? dept.name : 'بدون قسم'}`, `
-    <div class="person-head">
-      ${avatarChip(m, 56)}
-      <div style="display:flex;flex-direction:column;gap:6px">
-        <strong style="font-size:1rem">${esc(m.name)}</strong>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          ${kindBadge(m)}
-          <span class="badge"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${presenceColor(m.presence)}"></i> ${esc(DB.presenceOf(m.presence).label)}</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="section">
-      <h4>المسؤوليات</h4>
-      <div class="kv">${(m.responsibilities || []).map((r) => `<div class="kv-row">• ${esc(r)}</div>`).join('') || '<p class="empty">مفيش مسؤوليات مسجلة</p>'}</div>
-    </div>
-
-    <div class="section">
-      <h4>حالة التواجد (يدوية)</h4>
-      <div class="pres-select">${presenceBtns}</div>
-      <p class="note">الحالة دي بتحطها بنفسك — مفيش تتبع تلقائي.</p>
-    </div>
-
-    <div class="section">
-      <h4>المهام الحالية (${open.length})</h4>
-      <div class="task-list">${taskRows}</div>
-      ${done.length ? `<p class="note">خلص ${done.length} مهمة قبل كده.</p>` : ''}
-    </div>
-
-    <div class="section">
-      <h4>آخر تحديث</h4>
-      <p class="note">${esc((m.lastUpdate && m.lastUpdate.text) || 'مفيش تحديث مسجل')}<br><span class="sub">${esc(fmtDateTime((m.lastUpdate || {}).at))}</span></p>
-    </div>
-
-    <div class="section">
-      <h4>سجل التسليمات</h4>
-      <div class="timeline">${handoffRows}</div>
-    </div>
-
-    <div class="form-actions">
-      ${canEditPerson ? `<button type="button" class="btn gold" id="btnAssignTo">إسناد مهمة جديدة</button>
-      <button type="button" class="btn" id="btnEditMember">تعديل بيانات العضو</button>` : '<p class="note">التعديل متاح للمالك بس.</p>'}
-    </div>
+    <div class="person-head">${avatarChip(m, 56)}<div style="display:flex;flex-direction:column;gap:6px"><strong style="font-size:1rem">${esc(m.name)}</strong><div style="display:flex;gap:6px;flex-wrap:wrap">${kindBadge(m)}<span class="badge"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${presenceColor(m.presence)}"></i> ${esc(DB.presenceOf(m.presence).label)}</span></div><span class="sub">${esc(m.email || '')}</span></div></div>
+    <div class="section"><h4>المسؤوليات</h4><div class="kv">${(m.responsibilities || []).map((r) => `<div class="kv-row">• ${esc(r)}</div>`).join('') || '<p class="empty">مفيش مسؤوليات مسجلة</p>'}</div></div>
+    <div class="section"><h4>حالة التواجد (يدوية)</h4><div class="pres-select">${presenceBtns}</div></div>
+    <div class="section"><h4>المهام الحالية (${open.length})</h4><div class="task-list">${taskRows}</div>${done.length ? `<p class="note">خلص ${done.length} مهمة قبل كده.</p>` : ''}</div>
+    <div class="section"><h4>آخر تحديث</h4><p class="note">${esc((m.lastUpdate && m.lastUpdate.text) || 'مفيش تحديث')}<br><span class="sub">${esc(fmtDateTime((m.lastUpdate || {}).at))}</span></p></div>
+    <div class="section"><h4>سجل التسليمات</h4><div class="timeline">${handoffRows}</div></div>
+    <div class="form-actions">${isOwner() ? `<button type="button" class="btn gold" id="btnAssignTo">إسناد مهمة جديدة</button><button type="button" class="btn" id="btnEditMember">تعديل بيانات العضو</button>` : '<p class="note">التعديل متاح للمالك بس.</p>'}</div>
   `, {
     after(root) {
       $$('[data-presence]', root).forEach((b) => b.addEventListener('click', () => {
         m.presence = b.dataset.presence;
-        m.lastUpdate = { text: `غيّر حالة التواجد لـ ${DB.presenceOf(m.presence).label}`, at: new Date().toISOString() };
-        persist();
-        renderAll();
-        openPerson(m.id);
+        m.lastUpdate = { text: `حالة التواجد: ${DB.presenceOf(m.presence).label}`, at: nowISO() };
+        persist(); renderAll(); openPerson(m.id);
       }));
       $$('[data-task]', root).forEach((b) => b.addEventListener('click', () => openTaskEditor(b.dataset.task)));
       const a = $('#btnAssignTo', root);
@@ -366,51 +346,22 @@ function openPerson(id) {
   });
 }
 
-// ---------------- لوحة القسم ----------------
+// ---------------- قسم ----------------
 function openDepartment(deptId) {
   if (deptId === 'meeting') {
     const review = visibleTasks().filter((t) => t.status === 'review');
-    openDrawer('غرفة الاجتماعات', 'المهام اللي مستنية مراجعة أو قرار', `
-      <div class="section">
-        <h4>بانتظار المراجعة (${review.length})</h4>
-        <div class="task-list">${review.length ? review.map((t) => {
-          const o = memberById(t.ownerId);
-          return `<div class="task"><h5>${esc(t.title)}</h5>
-            <div class="meta"><span class="chip">${esc(t.project)}</span><span class="chip">${esc(o ? o.name : '؟')}</span><span class="chip ${dueInfo(t) ? dueInfo(t).cls : ''}">${esc(dueInfo(t) ? dueInfo(t).label : '')}</span></div>
-            <div class="task-actions"><button type="button" class="btn tiny" data-task="${t.id}">فتح المهمة</button></div></div>`;
-        }).join('') : '<p class="empty">مفيش حاجة مستنية مراجعة</p>'}</div>
-      </div>
-      <div class="form-actions"><button type="button" class="btn gold" id="openBoardFromRoom">افتح لوحة المهام</button></div>
-    `, {
-      after(root) {
-        $$('[data-task]', root).forEach((b) => b.addEventListener('click', () => openTaskEditor(b.dataset.task)));
-        $('#openBoardFromRoom', root).addEventListener('click', () => openBoard({ type: 'all' }));
-      },
+    openDrawer('غرفة الاجتماعات', 'المهام اللي مستنية مراجعة أو قرار', `<div class="section"><h4>بانتظار المراجعة (${review.length})</h4><div class="task-list">${review.length ? review.map((t) => taskCard(t)).join('') : '<p class="empty">مفيش حاجة مستنية مراجعة</p>'}</div></div>`, {
+      after(root) { $$('[data-task]', root).forEach((b) => b.addEventListener('click', () => openTaskEditor(b.dataset.task))); },
     });
     return;
   }
-
   const dept = deptById(deptId);
   if (!dept) return;
   const people = S.members.filter((m) => m.departmentId === deptId);
   const tasks = visibleTasks().filter((t) => t.departmentId === deptId);
-  const byStatus = DB.STATUSES.map((st) => ({ st, list: tasks.filter((t) => t.status === st.id) }));
-
   openDrawer(dept.name, `قسم · ${people.length} شخص · ${tasks.filter((t) => t.status !== 'done').length} مهمة مفتوحة`, `
-    <div class="section">
-      <h4>الفريق</h4>
-      <div class="people-row">${people.map((p) => `<button type="button" class="person-chip" data-member="${p.id}"><span class="av" style="background:${p.color}">${esc(p.name[0])}</span><span>${esc(p.name)}</span><span class="pres" style="background:${presenceColor(p.presence)}"></span></button>`).join('') || '<p class="empty">مفيش أعضاء في القسم</p>'}</div>
-    </div>
-    ${byStatus.map(({ st, list }) => list.length ? `<div class="section">
-      <h4 style="color:${st.color}">${esc(st.label)} (${list.length})</h4>
-      <div class="task-list">${list.map((t) => {
-        const o = memberById(t.ownerId);
-        const due = dueInfo(t);
-        return `<div class="task"><h5>${esc(t.title)}</h5>
-          <div class="meta"><span class="chip">${esc(t.project)}</span><span class="chip">${esc(o ? o.name : '؟')}</span>${due ? `<span class="chip ${due.cls}">${esc(due.label)}</span>` : ''}</div>
-          <div class="task-actions"><button type="button" class="btn tiny" data-task="${t.id}">فتح</button>${t.status !== 'done' ? `<button type="button" class="btn tiny" data-handoff="${t.id}">تسليم</button>` : ''}</div></div>`;
-      }).join('')}</div>
-    </div>` : '').join('')}
+    <div class="section"><h4>الفريق</h4><div class="people-row">${people.map((p) => `<button type="button" class="person-chip" data-member="${p.id}"><span class="av" style="background:${p.color || '#4a86d8'}">${esc((p.name || '؟')[0])}</span><span>${esc(p.name)}</span><span class="pres" style="background:${presenceColor(p.presence)}"></span></button>`).join('') || '<p class="empty">مفيش أعضاء في القسم — دور شاغر</p>'}</div></div>
+    ${DB.STATUSES.map((st) => { const list = tasks.filter((t) => t.status === st.id); return list.length ? `<div class="section"><h4 style="color:${st.color}">${esc(st.label)} (${list.length})</h4><div class="task-list">${list.map((t) => taskCard(t)).join('')}</div></div>` : ''; }).join('')}
     ${tasks.length ? '' : '<p class="empty">مفيش مهام على القسم ده</p>'}
     <div class="form-actions"><button type="button" class="btn gold" id="openBoardDept">لوحة مهام القسم</button></div>
   `, {
@@ -423,54 +374,28 @@ function openDepartment(deptId) {
   });
 }
 
-// ---------------- لوحة المهام ----------------
-function taskCard(t, opts = {}) {
-  const o = memberById(t.ownerId);
-  const d = deptById(t.departmentId);
-  const st = DB.statusOf(t.status);
-  const due = dueInfo(t);
-  return `<div class="task" data-taskcard="${t.id}">
-    <h5>${esc(t.title)}</h5>
-    <div class="meta">
-      <span class="chip">${esc(t.project || 'بدون مشروع')}</span>
-      <span class="chip" style="color:${st.color}">${esc(st.label)}</span>
-      ${o ? `<span class="chip">${esc(o.name)}</span>` : ''}
-      ${d ? `<span class="chip">${esc(d.name)}</span>` : ''}
-      ${due ? `<span class="chip ${due.cls}">${esc(due.label)} · ${esc(fmtDate(t.due))}</span>` : (t.due ? `<span class="chip">${esc(fmtDate(t.due))}</span>` : '')}
-    </div>
+// ---------------- مهام ----------------
+function taskCard(t) {
+  const o = memberById(t.ownerId); const d = deptById(t.departmentId); const st = DB.statusOf(t.status); const due = dueInfo(t);
+  return `<div class="task"><h5>${esc(t.title)}${t.demo ? ' <span class="badge demo">تجريبي</span>' : ''}</h5>
+    <div class="meta"><span class="chip">${esc(t.project || 'بدون مشروع')}</span><span class="chip" style="color:${st.color}">${esc(st.label)}</span>${o ? `<span class="chip">${esc(o.name)}</span>` : '<span class="chip">من غير مسؤول</span>'}${d ? `<span class="chip">${esc(d.name)}</span>` : ''}${due ? `<span class="chip ${due.cls}">${esc(due.label)} · ${esc(fmtDate(t.due))}</span>` : ''}</div>
     <div class="meta"><span>المخرَج المطلوب: ${esc(t.output || '—')}</span></div>
     ${t.needsOwner && t.status !== 'done' ? '<span class="badge">مستني قرار المالك</span>' : ''}
-    <div class="task-actions">
-      <button type="button" class="btn tiny" data-task="${t.id}">تفاصيل</button>
-      ${t.status !== 'done' ? `<button type="button" class="btn tiny" data-handoff="${t.id}">تسليم / نقل</button>` : ''}
-    </div>
-  </div>`;
+    <div class="task-actions"><button type="button" class="btn tiny" data-task="${t.id}">تفاصيل</button>${t.status !== 'done' ? `<button type="button" class="btn tiny" data-handoff="${t.id}">تسليم / نقل</button>` : ''}</div></div>`;
 }
-
 function openBoard(filter) {
   if (filter) boardFilter = filter;
   const base = visibleTasks();
   let list = base;
   if (boardFilter.type === 'department' && boardFilter.id) list = base.filter((t) => t.departmentId === boardFilter.id);
-  if (boardFilter.type === 'mine') list = base.filter((t) => t.ownerId === me().id);
-
-  const filterBtns = `
-    <button type="button" class="btn tiny ${boardFilter.type === 'all' ? 'gold' : ''}" data-filter="all">كل الشغل</button>
-    <button type="button" class="btn tiny ${boardFilter.type === 'mine' ? 'gold' : ''}" data-filter="mine">مهامي</button>
-    ${boardFilter.id && boardFilter.type === 'department' ? `<button type="button" class="btn tiny gold">${esc((deptById(boardFilter.id) || {}).name || '')}</button>` : ''}`;
-
-  const columns = DB.STATUSES.map((st) => {
+  if (boardFilter.type === 'mine') list = base.filter((t) => t.ownerId === ME.id);
+  const cols = DB.STATUSES.map((st) => {
     const items = list.filter((t) => t.status === st.id);
-    return `<div class="column">
-      <h4><span class="dot" style="width:10px;height:10px;border-radius:50%;display:inline-block;background:${st.color}"></span>${esc(st.label)}<span class="count">${items.length}</span></h4>
-      ${items.map((t) => taskCard(t)).join('') || '<p class="empty">فاضي</p>'}
-    </div>`;
+    return `<div class="column"><h4><span style="width:10px;height:10px;border-radius:50%;display:inline-block;background:${st.color}"></span>${esc(st.label)}<span class="count">${items.length}</span></h4>${items.map(taskCard).join('') || '<p class="empty">فاضي</p>'}</div>`;
   }).join('');
-
-  openDrawer('لوحة المهام', `${list.length} مهمة · ${isOwner() ? 'كل الصلاحيات' : 'بتشوف مهامك ومهام قسمك'}`, `
-    <div class="form-actions">${filterBtns}${isOwner() ? '<button type="button" class="btn gold" id="newTask">مهمة جديدة</button>' : ''}</div>
-    <div class="kanban">${columns}</div>
-  `, {
+  openDrawer('لوحة المهام', `${list.length} مهمة · ${isOwner() ? 'كل الشغل' : 'شغلك وقسمك'}`, `
+    <div class="form-actions"><button type="button" class="btn tiny ${boardFilter.type === 'all' ? 'gold' : ''}" data-filter="all">كل الشغل</button><button type="button" class="btn tiny ${boardFilter.type === 'mine' ? 'gold' : ''}" data-filter="mine">مهامي</button>${isOwner() ? '<button type="button" class="btn gold" id="newTask">مهمة جديدة</button>' : ''}</div>
+    <div class="kanban">${cols}</div>`, {
     after(root) {
       $$('[data-filter]', root).forEach((b) => b.addEventListener('click', () => openBoard({ type: b.dataset.filter })));
       $$('[data-task]', root).forEach((b) => b.addEventListener('click', () => openTaskEditor(b.dataset.task)));
@@ -481,21 +406,16 @@ function openBoard(filter) {
   });
 }
 
-// ---------------- تسليم / نقل مهمة ----------------
 function openHandoff(taskId) {
   const t = S.tasks.find((x) => x.id === taskId);
   if (!t) return;
   const from = memberById(t.ownerId);
-  const options = S.members.filter((m) => m.id !== t.ownerId).map((m) => {
-    const d = deptById(m.departmentId);
-    return `<option value="${m.id}">${esc(m.name)} — ${esc(d ? d.name : '')}</option>`;
-  }).join('');
-
+  const options = S.members.filter((m) => m.id !== t.ownerId).map((m) => `<option value="${m.id}">${esc(m.name)} — ${esc((deptById(m.departmentId) || {}).name || '')}</option>`).join('');
   openDrawer('تسليم مهمة', t.title, `
     <p class="note">التسليم بيسجل: مين سلّم، إيه اللي اتسلّم، ومين صاحب الخطوة الجاية.</p>
-    <div class="field"><label>مين سلّمها</label><input value="${esc(from ? from.name : me().name)}" readonly></div>
+    <div class="field"><label>مين سلّمها</label><input value="${esc(from ? from.name : ME.name)}" readonly></div>
     <div class="field"><label>تسليم لـ</label><select id="hTo">${options}</select></div>
-    <div class="field"><label>إيه اللي اتسلّم</label><textarea id="hDelivered" placeholder="مثال: نسخة مختبرة + ملاحظات المراجعة">${esc(t.output || '')}</textarea></div>
+    <div class="field"><label>إيه اللي اتسلّم</label><textarea id="hDelivered">${esc(t.output || '')}</textarea></div>
     <div class="field"><label>الحالة الجديدة</label><select id="hStatus">${DB.STATUSES.map((s) => `<option value="${s.id}" ${s.id === (t.status === 'new' ? 'progress' : t.status === 'progress' ? 'review' : t.status) ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select></div>
     <div class="form-actions"><button type="button" class="btn gold" id="hSave">سجّل التسليم</button><button type="button" class="btn" id="hCancel">إلغاء</button></div>
   `, {
@@ -505,67 +425,33 @@ function openHandoff(taskId) {
         const toId = $('#hTo', root).value;
         const delivered = $('#hDelivered', root).value.trim();
         const status = $('#hStatus', root).value;
-        if (!toId) return toast('اختر مين هيستلم');
         const to = memberById(toId);
-        t.ownerId = toId;
-        t.departmentId = to.departmentId;
-        t.status = status;
-        t.updated = new Date().toISOString();
-        S.handoffs.push({
-          id: DB.uid('h'), taskId: t.id, fromId: from ? from.id : me().id, toId,
-          departmentId: to.departmentId, delivered: delivered || 'تسليم بدون وصف', at: new Date().toISOString(),
-        });
-        to.lastUpdate = { text: `استلم مهمة: ${t.title}`, at: new Date().toISOString() };
-        persist();
-        renderAll();
-        toast('اتسجل التسليم');
-        openTaskEditor(t.id);
+        if (!to) return toast('اختر مين هيستلم');
+        t.ownerId = toId; t.departmentId = to.departmentId; t.status = status; t.updated = nowISO();
+        S.handoffs.push({ id: DB.uid('h'), taskId: t.id, fromId: from ? from.id : ME.id, toId, departmentId: to.departmentId, delivered: delivered || 'تسليم بدون وصف', at: nowISO(), demo: !!t.demo });
+        to.lastUpdate = { text: `استلم مهمة: ${t.title}`, at: nowISO() };
+        persist(); renderAll(); toast('اتسجل التسليم'); openTaskEditor(t.id);
       });
     },
   });
 }
 
-// ---------------- تفاصيل / تعديل مهمة ----------------
 function openTaskEditor(taskId, preset = {}) {
   const isNew = !taskId;
-  const t = isNew
-    ? { id: DB.uid('t'), title: '', project: '', departmentId: preset.departmentId || (S.departments[0] || {}).id, ownerId: preset.ownerId || me().id, due: todayISO(), status: 'new', priority: 'متوسطة', output: '', needsOwner: false }
-    : S.tasks.find((x) => x.id === taskId);
+  const t = isNew ? { id: DB.uid('t'), title: '', project: (S.projects[0] || {}).name || '', departmentId: preset.departmentId || (S.departments[0] || {}).id, ownerId: preset.ownerId || ME.id, due: todayISO(), status: 'new', priority: 'متوسطة', output: '', needsOwner: false } : S.tasks.find((x) => x.id === taskId);
   if (!t) return;
-
-  const canEdit = isOwner();
-  const memberOptions = S.members.filter((m) => m.kind !== 'ai' || m.connected).map((m) => `<option value="${m.id}" ${m.id === t.ownerId ? 'selected' : ''}>${esc(m.name)}</option>`).join('');
-  const deptOptions = S.departments.map((d) => `<option value="${d.id}" ${d.id === t.departmentId ? 'selected' : ''}>${esc(d.name)}</option>`).join('');
-  const statusOptions = DB.STATUSES.map((s) => `<option value="${s.id}" ${s.id === t.status ? 'selected' : ''}>${esc(s.label)}</option>`).join('');
-
+  const canEdit = isOwner() || t.ownerId === ME.id;
+  const memberOptions = S.members.map((m) => `<option value="${m.id}" ${m.id === t.ownerId ? 'selected' : ''}>${esc(m.name)}</option>`).join('') + (t.ownerId ? '' : '<option value="">من غير مسؤول</option>');
+  const projectOptions = S.projects.map((p) => `<option ${p.name === t.project ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
   openDrawer(isNew ? 'مهمة جديدة' : 'تفاصيل المهمة', isNew ? 'إسناد شغل لفريق الوعد' : (t.project || ''), `
     <div class="field"><label>عنوان المهمة</label><input id="fTitle" value="${esc(t.title)}" ${canEdit ? '' : 'readonly'}></div>
-    <div class="form-row">
-      <div class="field"><label>المشروع</label><input id="fProject" value="${esc(t.project)}" ${canEdit ? '' : 'readonly'}></div>
-      <div class="field"><label>تاريخ الاستحقاق</label><input id="fDue" type="date" value="${esc(t.due)}" ${canEdit ? '' : 'readonly'}></div>
-    </div>
-    <div class="form-row">
-      <div class="field"><label>مسؤول التسليم</label><select id="fOwner" ${canEdit ? '' : 'disabled'}>${memberOptions}</select></div>
-      <div class="field"><label>القسم</label><select id="fDept" ${canEdit ? '' : 'disabled'}>${deptOptions}</select></div>
-    </div>
-    <div class="form-row">
-      <div class="field"><label>الحالة</label><select id="fStatus" ${canEdit ? '' : ''}>${statusOptions}</select></div>
-      <div class="field"><label>الأولوية</label><select id="fPriority" ${canEdit ? '' : 'disabled'}>${['عالية', 'متوسطة', 'منخفضة'].map((p) => `<option ${p === t.priority ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
-    </div>
+    <div class="form-row"><div class="field"><label>المشروع</label><select id="fProject" ${canEdit ? '' : 'disabled'}>${projectOptions}</select></div><div class="field"><label>تاريخ الاستحقاق</label><input id="fDue" type="date" value="${esc(t.due)}" ${canEdit ? '' : 'readonly'}></div></div>
+    <div class="form-row"><div class="field"><label>مسؤول التسليم</label><select id="fOwner" ${canEdit ? '' : 'disabled'}>${memberOptions}</select></div><div class="field"><label>القسم</label><select id="fDept" ${canEdit ? '' : 'disabled'}>${S.departments.map((d) => `<option value="${d.id}" ${d.id === t.departmentId ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div></div>
+    <div class="form-row"><div class="field"><label>الحالة</label><select id="fStatus">${DB.STATUSES.map((s) => `<option value="${s.id}" ${s.id === t.status ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select></div><div class="field"><label>الأولوية</label><select id="fPriority" ${canEdit ? '' : 'disabled'}>${['عالية', 'متوسطة', 'منخفضة'].map((p) => `<option ${p === t.priority ? 'selected' : ''}>${p}</option>`).join('')}</select></div></div>
     <div class="field"><label>المخرَج المطلوب</label><textarea id="fOutput" ${canEdit ? '' : 'readonly'}>${esc(t.output)}</textarea></div>
-    <label class="check"><input type="checkbox" id="fNeedsOwner" ${t.needsOwner ? 'checked' : ''} ${canEdit ? '' : 'disabled'}> محتاج قرار المالك</label>
-    <div class="form-actions">
-      ${isNew || canEdit ? `<button type="button" class="btn gold" id="fSave">${isNew ? 'أضف المهمة' : 'احفظ'}</button>` : ''}
-      ${!isNew ? '<button type="button" class="btn" id="fHandoff">تسليم / نقل</button>' : ''}
-      ${!isNew && canEdit ? '<button type="button" class="btn danger" id="fDelete">امسح المهمة</button>' : ''}
-      <button type="button" class="btn ghost" id="fClose">رجوع</button>
-    </div>
-    ${!isNew ? `<div class="section"><h4>سجل التسليمات</h4><div class="timeline">${
-      S.handoffs.filter((h) => h.taskId === t.id).slice().reverse().map((h) => {
-        const f = memberById(h.fromId); const to = memberById(h.toId);
-        return `<div class="tl-item"><div>${esc(f ? f.name : '؟')} → ${esc(to ? to.name : '؟')}</div><div>${esc(h.delivered)}</div><div class="when">${esc(fmtDateTime(h.at))}</div></div>`;
-      }).join('') || '<p class="empty">مفيش تسليمات</p>'
-    }</div></div>` : ''}
+    <label class="check"><input type="checkbox" id="fNeedsOwner" ${t.needsOwner ? 'checked' : ''} ${isOwner() ? '' : 'disabled'}> محتاج قرار المالك</label>
+    <div class="form-actions">${isNew || canEdit ? `<button type="button" class="btn gold" id="fSave">${isNew ? 'أضف المهمة' : 'احفظ'}</button>` : ''}${!isNew ? '<button type="button" class="btn" id="fHandoff">تسليم / نقل</button>' : ''}${!isNew && isOwner() ? '<button type="button" class="btn danger" id="fDelete">امسح المهمة</button>' : ''}<button type="button" class="btn ghost" id="fClose">رجوع</button></div>
+    ${!isNew ? `<div class="section"><h4>سجل التسليمات</h4><div class="timeline">${S.handoffs.filter((h) => h.taskId === t.id).reverse().map((h) => { const f = memberById(h.fromId); const to = memberById(h.toId); return `<div class="tl-item"><div>${esc(f ? f.name : '؟')} → ${esc(to ? to.name : '؟')}</div><div>${esc(h.delivered)}</div><div class="when">${esc(fmtDateTime(h.at))}</div></div>`; }).join('') || '<p class="empty">مفيش تسليمات</p>'}</div></div>` : ''}
   `, {
     after(root) {
       $('#fClose', root).addEventListener('click', () => openBoard());
@@ -576,328 +462,237 @@ function openTaskEditor(taskId, preset = {}) {
         const ownerId = $('#fOwner', root).value;
         const owner = memberById(ownerId);
         Object.assign(t, {
-          title,
-          project: $('#fProject', root).value.trim(),
-          due: $('#fDue', root).value,
-          ownerId,
+          title, project: $('#fProject', root).value, due: $('#fDue', root).value, ownerId,
           departmentId: owner ? owner.departmentId : $('#fDept', root).value,
-          status: $('#fStatus', root).value,
-          priority: $('#fPriority', root).value,
-          output: $('#fOutput', root).value.trim(),
-          needsOwner: $('#fNeedsOwner', root).checked,
-          updated: new Date().toISOString(),
+          status: $('#fStatus', root).value, priority: $('#fPriority', root).value,
+          output: $('#fOutput', root).value.trim(), needsOwner: $('#fNeedsOwner', root).checked, updated: nowISO(),
         });
-        if (isNew) {
-          S.tasks.push(t);
-          if (owner) owner.lastUpdate = { text: `اتسندت له مهمة: ${title}`, at: new Date().toISOString() };
-        }
-        persist();
-        renderAll();
-        toast(isNew ? 'اتضافت المهمة' : 'اتحفظت التعديلات');
-        openBoard();
+        if (isNew) S.tasks.push(t);
+        persist(); renderAll(); toast(isNew ? 'اتضافت المهمة' : 'اتحفظت'); openBoard();
       });
-      const hb = $('#fHandoff', root);
-      if (hb) hb.addEventListener('click', () => openHandoff(t.id));
+      const hb = $('#fHandoff', root); if (hb) hb.addEventListener('click', () => openHandoff(t.id));
       const del = $('#fDelete', root);
       if (del) del.addEventListener('click', () => {
-        if (!confirm('متأكد إنك عايز تمسح المهمة؟')) return;
+        if (!confirm('تمسح المهمة؟')) return;
         S.tasks = S.tasks.filter((x) => x.id !== t.id);
         S.handoffs = S.handoffs.filter((h) => h.taskId !== t.id);
-        persist();
-        renderAll();
-        toast('اتمسحت المهمة');
-        openBoard();
+        persist(); renderAll(); toast('اتمسحت'); openBoard();
       });
     },
   });
 }
 
-// ---------------- لوحة النهاردة ----------------
-function overdueCount() {
-  return visibleTasks().filter((t) => t.status !== 'done' && t.due && daysBetween(t.due, todayISO()) < 0).length;
-}
-function todayCount() {
-  return visibleTasks().filter((t) => t.status !== 'done' && t.due === todayISO()).length;
-}
+// ---------------- النهاردة ----------------
+const overdueCount = () => visibleTasks().filter((t) => t.status !== 'done' && t.due && daysBetween(t.due, todayISO()) < 0).length;
+const todayCount = () => visibleTasks().filter((t) => t.status !== 'done' && t.due === todayISO()).length;
 function openToday() {
   const tasks = visibleTasks();
-  const overdue = tasks.filter((t) => t.status !== 'done' && t.due && daysBetween(t.due, todayISO()) < 0);
-  const today = tasks.filter((t) => t.status !== 'done' && t.due === todayISO());
-  const ownerDecisions = tasks.filter((t) => t.status !== 'done' && t.needsOwner);
-  const review = tasks.filter((t) => t.status === 'review');
-
-  const block = (title, list, emptyMsg) => `<div class="section">
-    <h4>${esc(title)} (${list.length})</h4>
-    <div class="task-list">${list.length ? list.map((t) => taskCard(t)).join('') : `<p class="empty">${esc(emptyMsg)}</p>`}</div>
-  </div>`;
-
+  const block = (title, list, emptyMsg) => `<div class="section"><h4>${esc(title)} (${list.length})</h4><div class="task-list">${list.length ? list.map(taskCard).join('') : `<p class="empty">${esc(emptyMsg)}</p>`}</div></div>`;
   openDrawer('النهاردة', `${fmtDate(todayISO())} · ${isOwner() ? 'كل الشغل' : 'شغلك المسموح'}`, `
-    ${block('متأخر', overdue, 'مفيش حاجة متأخرة')}
-    ${block('مستحق النهاردة', today, 'مفيش حاجة مستحقة النهاردة')}
-    ${block('مستني قرار المالك', ownerDecisions, 'مفيش حاجة مستنية قرارك')}
-    ${block('بانتظار المراجعة', review, 'مفيش حاجة في المراجعة')}
+    ${block('متأخر', tasks.filter((t) => t.status !== 'done' && t.due && daysBetween(t.due, todayISO()) < 0), 'مفيش حاجة متأخرة')}
+    ${block('مستحق النهاردة', tasks.filter((t) => t.status !== 'done' && t.due === todayISO()), 'مفيش حاجة مستحقة النهاردة')}
+    ${block('مستني قرار المالك', tasks.filter((t) => t.status !== 'done' && t.needsOwner), 'مفيش حاجة مستنية قرار')}
+    ${block('بانتظار المراجعة', tasks.filter((t) => t.status === 'review'), 'مفيش حاجة في المراجعة')}
+  `, { after(root) { $$('[data-task]', root).forEach((b) => b.addEventListener('click', () => openTaskEditor(b.dataset.task))); $$('[data-handoff]', root).forEach((b) => b.addEventListener('click', () => openHandoff(b.dataset.handoff))); } });
+}
+
+// ---------------- المشاريع ----------------
+function openProjects() {
+  const cards = S.projects.map((p) => {
+    const tasks = visibleTasks().filter((t) => t.project === p.name);
+    const open = tasks.filter((t) => t.status !== 'done');
+    const late = open.filter((t) => t.due && daysBetween(t.due, todayISO()) < 0).length;
+    const color = p.status === 'شغال' ? '#3fae86' : p.status === 'متوقف' ? '#e2604a' : '#c9a227';
+    return `<div class="task"><h5>${esc(p.name)}</h5>
+      <div class="meta"><span class="chip" style="color:${color}">${esc(p.status || '—')}</span><span class="chip">${open.length} مهمة مفتوحة</span>${late ? `<span class="chip due-late">${late} متأخرة</span>` : ''}</div>
+      ${p.note ? `<div class="meta"><span>${esc(p.note)}</span></div>` : ''}
+      <div class="task-actions"><button type="button" class="btn tiny" data-project="${p.id}">تفاصيل المشروع</button></div></div>`;
+  }).join('');
+  openDrawer('المشاريع', `${S.projects.length} مشروع — حالة كل مشروع ومهامه المفتوحة`, `
+    ${isOwner() ? '<div class="form-actions"><button type="button" class="btn gold" id="addProject">مشروع جديد</button></div>' : ''}
+    <div class="task-list">${cards || '<p class="empty">مفيش مشاريع</p>'}</div>`, {
+    after(root) {
+      $$('[data-project]', root).forEach((b) => b.addEventListener('click', () => openProject(b.dataset.project)));
+      const a = $('#addProject', root); if (a) a.addEventListener('click', () => openProjectForm(null));
+    },
+  });
+}
+function openProject(projectId) {
+  const p = S.projects.find((x) => x.id === projectId);
+  if (!p) return;
+  const tasks = visibleTasks().filter((t) => t.project === p.name);
+  openDrawer(p.name, `حالة المشروع: ${p.status || '—'} · ${tasks.filter((t) => t.status !== 'done').length} مهمة مفتوحة`, `
+    ${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}
+    ${DB.STATUSES.map((st) => { const list = tasks.filter((t) => t.status === st.id); return list.length ? `<div class="section"><h4 style="color:${st.color}">${esc(st.label)} (${list.length})</h4><div class="task-list">${list.map(taskCard).join('')}</div></div>` : ''; }).join('')}
+    ${tasks.length ? '' : '<p class="empty">مفيش مهام على المشروع ده</p>'}
+    <div class="form-actions">${isOwner() ? `<button type="button" class="btn" id="editProject">تعديل المشروع</button><button type="button" class="btn gold" id="newTaskProj">مهمة على المشروع</button>` : ''}</div>
   `, {
     after(root) {
       $$('[data-task]', root).forEach((b) => b.addEventListener('click', () => openTaskEditor(b.dataset.task)));
       $$('[data-handoff]', root).forEach((b) => b.addEventListener('click', () => openHandoff(b.dataset.handoff)));
+      const e = $('#editProject', root); if (e) e.addEventListener('click', () => openProjectForm(p.id));
+      const n = $('#newTaskProj', root); if (n) n.addEventListener('click', () => { openTaskEditor(null); setTimeout(() => { const sel = $('#fProject'); if (sel) sel.value = p.name; }, 50); });
     },
   });
 }
-
-// ---------------- العملاء المحتملون ----------------
-function openLeads() {
-  if (!canSeeLeads()) {
-    openDrawer('العملاء المحتملون', 'مش مسموح', '<p class="note">الصفحة دي متاحة للمالك وقسم المبيعات بس.</p>');
-    return;
-  }
-  const rows = S.leads.map((l) => {
-    const nextDue = l.nextDate ? daysBetween(l.nextDate, todayISO()) : null;
-    const late = nextDue !== null && nextDue < 0;
-    return `<div class="task">
-      <h5>${esc(l.name)}</h5>
-      <div class="meta">
-        <span class="chip">${esc(l.stage)}</span>
-        <span class="chip">آخر تواصل: ${esc(fmtDate(l.lastContact))}</span>
-        <span class="chip ${late ? 'due-late' : ''}">الخطوة الجاية: ${esc(l.nextStep || '—')} ${l.nextDate ? '· ' + esc(fmtDate(l.nextDate)) : ''}</span>
-      </div>
-      ${l.notes ? `<div class="meta"><span>${esc(l.notes)}</span></div>` : ''}
-      <div class="task-actions"><button type="button" class="btn tiny" data-lead="${l.id}">تعديل</button></div>
-    </div>`;
-  }).join('');
-
-  openDrawer('العملاء المحتملون', `${S.leads.length} عميل · المرحلة وآخر تواصل والخطوة الجاية`, `
-    <div class="form-actions">${isOwner() ? '<button type="button" class="btn gold" id="newLead">عميل جديد</button>' : ''}</div>
-    <div class="task-list">${rows || '<p class="empty">مفيش عملاء مسجلين</p>'}</div>
+function openProjectForm(id) {
+  const isNew = !id;
+  const p = isNew ? { id: DB.uid('p'), name: '', status: DB.PROJECT_STATUS[0], note: '' } : S.projects.find((x) => x.id === id);
+  openDrawer(isNew ? 'مشروع جديد' : 'تعديل مشروع', p.name || '', `
+    <div class="field"><label>اسم المشروع</label><input id="pName" value="${esc(p.name)}"></div>
+    <div class="field"><label>الحالة</label><select id="pStatus">${DB.PROJECT_STATUS.map((s) => `<option ${s === p.status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>
+    <div class="field"><label>ملاحظة</label><textarea id="pNote">${esc(p.note || '')}</textarea></div>
+    <div class="form-actions"><button type="button" class="btn gold" id="pSave">احفظ</button><button type="button" class="btn ghost" id="pBack">رجوع</button></div>
   `, {
     after(root) {
-      $$('[data-lead]', root).forEach((b) => b.addEventListener('click', () => openLeadForm(b.dataset.lead)));
-      const n = $('#newLead', root);
-      if (n) n.addEventListener('click', () => openLeadForm(null));
+      $('#pBack', root).addEventListener('click', () => openProjects());
+      $('#pSave', root).addEventListener('click', () => {
+        const name = $('#pName', root).value.trim();
+        if (!name) return toast('اكتب اسم المشروع');
+        Object.assign(p, { name, status: $('#pStatus', root).value, note: $('#pNote', root).value.trim() });
+        if (isNew) S.projects.push(p);
+        persist(); renderAll(); toast('اتحفظ'); openProject(p.id);
+      });
     },
   });
 }
 
+// ---------------- عملاء ----------------
+function openLeads() {
+  if (!canSeeLeads()) return openDrawer('العملاء المحتملون', 'مش مسموح', '<p class="note">الصفحة دي للمالك وقسم المبيعات بس.</p>');
+  const rows = S.leads.map((l) => {
+    const late = l.nextDate && daysBetween(l.nextDate, todayISO()) < 0;
+    return `<div class="task"><h5>${esc(l.name)}${l.demo ? ' <span class="badge demo">تجريبي</span>' : ''}</h5><div class="meta"><span class="chip">${esc(l.stage)}</span><span class="chip">آخر تواصل: ${esc(fmtDate(l.lastContact))}</span><span class="chip ${late ? 'due-late' : ''}">${esc(l.nextStep || '—')} ${l.nextDate ? '· ' + esc(fmtDate(l.nextDate)) : ''}</span></div>${l.notes ? `<div class="meta"><span>${esc(l.notes)}</span></div>` : ''}<div class="task-actions"><button type="button" class="btn tiny" data-lead="${l.id}">تعديل</button></div></div>`;
+  }).join('');
+  openDrawer('العملاء المحتملون', `${S.leads.length} عميل`, `<div class="form-actions">${isOwner() ? '<button type="button" class="btn gold" id="newLead">عميل جديد</button>' : ''}</div><div class="task-list">${rows || '<p class="empty">مفيش عملاء مسجلين</p>'}</div>`, {
+    after(root) {
+      $$('[data-lead]', root).forEach((b) => b.addEventListener('click', () => openLeadForm(b.dataset.lead)));
+      const n = $('#newLead', root); if (n) n.addEventListener('click', () => openLeadForm(null));
+    },
+  });
+}
 function openLeadForm(id) {
   const isNew = !id;
-  const l = isNew
-    ? { id: DB.uid('l'), name: '', stage: DB.LEAD_STAGES[0], source: '', lastContact: todayISO(), nextStep: '', nextDate: todayISO(), notes: '', phone: '' }
-    : S.leads.find((x) => x.id === id);
-  if (!l) return;
+  const l = isNew ? { id: DB.uid('l'), name: '', stage: DB.LEAD_STAGES[0], source: '', lastContact: todayISO(), nextStep: '', nextDate: todayISO(), notes: '' } : S.leads.find((x) => x.id === id);
   openDrawer(isNew ? 'عميل محتمل جديد' : 'تعديل عميل', l.name || '', `
     <div class="field"><label>الاسم</label><input id="lName" value="${esc(l.name)}"></div>
-    <div class="form-row">
-      <div class="field"><label>المرحلة</label><select id="lStage">${DB.LEAD_STAGES.map((s) => `<option ${s === l.stage ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>
-      <div class="field"><label>المصدر</label><input id="lSource" value="${esc(l.source)}"></div>
-    </div>
-    <div class="form-row">
-      <div class="field"><label>آخر تواصل</label><input id="lLast" type="date" value="${esc(l.lastContact)}"></div>
-      <div class="field"><label>تاريخ الخطوة الجاية</label><input id="lNextDate" type="date" value="${esc(l.nextDate)}"></div>
-    </div>
+    <div class="form-row"><div class="field"><label>المرحلة</label><select id="lStage">${DB.LEAD_STAGES.map((s) => `<option ${s === l.stage ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div><div class="field"><label>المصدر</label><input id="lSource" value="${esc(l.source)}"></div></div>
+    <div class="form-row"><div class="field"><label>آخر تواصل</label><input id="lLast" type="date" value="${esc(l.lastContact)}"></div><div class="field"><label>تاريخ الخطوة الجاية</label><input id="lNextDate" type="date" value="${esc(l.nextDate)}"></div></div>
     <div class="field"><label>الخطوة الجاية</label><input id="lNextStep" value="${esc(l.nextStep)}"></div>
     <div class="field"><label>ملاحظات</label><textarea id="lNotes">${esc(l.notes)}</textarea></div>
-    <div class="form-actions">
-      <button type="button" class="btn gold" id="lSave">احفظ</button>
-      ${!isNew ? '<button type="button" class="btn danger" id="lDelete">امسح</button>' : ''}
-      <button type="button" class="btn ghost" id="lClose">رجوع</button>
-    </div>
+    <div class="form-actions"><button type="button" class="btn gold" id="lSave">احفظ</button>${!isNew ? '<button type="button" class="btn danger" id="lDelete">امسح</button>' : ''}<button type="button" class="btn ghost" id="lClose">رجوع</button></div>
   `, {
     after(root) {
       $('#lClose', root).addEventListener('click', openLeads);
       $('#lSave', root).addEventListener('click', () => {
         const name = $('#lName', root).value.trim();
         if (!name) return toast('اكتب اسم العميل');
-        Object.assign(l, {
-          name, stage: $('#lStage', root).value, source: $('#lSource', root).value.trim(),
-          lastContact: $('#lLast', root).value, nextDate: $('#lNextDate', root).value,
-          nextStep: $('#lNextStep', root).value.trim(), notes: $('#lNotes', root).value.trim(),
-        });
+        Object.assign(l, { name, stage: $('#lStage', root).value, source: $('#lSource', root).value.trim(), lastContact: $('#lLast', root).value, nextDate: $('#lNextDate', root).value, nextStep: $('#lNextStep', root).value.trim(), notes: $('#lNotes', root).value.trim() });
         if (isNew) S.leads.push(l);
-        persist();
-        renderAll();
-        toast(isNew ? 'اتضاف العميل' : 'اتحفظ');
-        openLeads();
+        persist(); renderAll(); toast('اتحفظ'); openLeads();
       });
-      const d = $('#lDelete', root);
-      if (d) d.addEventListener('click', () => {
-        if (!confirm('تمسح العميل؟')) return;
-        S.leads = S.leads.filter((x) => x.id !== l.id);
-        persist(); renderAll(); openLeads();
-      });
+      const d = $('#lDelete', root); if (d) d.addEventListener('click', () => { if (!confirm('تمسح العميل؟')) return; S.leads = S.leads.filter((x) => x.id !== l.id); persist(); renderAll(); openLeads(); });
     },
   });
 }
 
 // ---------------- الإعدادات ----------------
 function openSettings() {
-  if (!isOwner()) {
-    openDrawer('الإعدادات', 'للمالك بس', '<p class="note">إدارة الأشخاص والأقسام والصلاحيات متاحة للمالك.</p>');
-    return;
-  }
+  if (!isOwner()) return openDrawer('الإعدادات', 'للمالك بس', '<p class="note">إدارة الفريق والأقسام والمشاريع والصلاحيات متاحة للمالك.</p>');
   const people = S.members.map((m) => {
     const d = deptById(m.departmentId);
-    return `<div class="list-row">
-      <span class="av" style="width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:${m.color};color:#08150f;font-weight:700">${esc(m.name[0] || '؟')}</span>
-      <div class="grow"><div>${esc(m.name)} ${m.isOwner ? '· المالك' : ''}</div><div class="sub">${esc(m.title)} · ${esc(d ? d.name : 'بدون قسم')} · ${esc(DB.KIND_LABEL[m.kind] || m.kind)}</div></div>
-      <div class="row-actions"><button type="button" class="btn tiny" data-edit-member="${m.id}">تعديل</button>${m.isOwner ? '' : `<button type="button" class="btn tiny danger" data-del-member="${m.id}">مسح</button>`}</div>
-    </div>`;
+    return `<div class="list-row"><span style="width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:${m.color || '#4a86d8'};color:#08150f;font-weight:700">${esc((m.name || '؟')[0])}</span><div class="grow"><div>${esc(m.name)} ${m.isOwner ? '· المالك' : ''}</div><div class="sub">${esc(m.email || '')} · ${esc(d ? d.name : 'بدون قسم')}</div></div><div class="row-actions">${m.isOwner ? '' : `<button type="button" class="btn tiny" data-edit-member="${m.id}">تعديل</button><button type="button" class="btn tiny danger" data-del-member="${m.id}">مسح</button>`}</div></div>`;
   }).join('');
+  const invites = S.invites.map((i) => `<div class="list-row"><div class="grow"><div>${esc(i.email)}</div><div class="sub">دعوة · ${esc(i.name || 'بدون اسم')} · ${esc((deptById(i.departmentId) || {}).name || '')}</div></div><div class="row-actions"><button type="button" class="btn tiny" data-copy-invite="${esc(i.email)}">انسخ اللينك</button><button type="button" class="btn tiny danger" data-del-invite="${esc(i.email)}">مسح</button></div></div>`).join('');
+  const depts = S.departments.map((d) => `<div class="list-row"><span class="dot" style="width:12px;height:12px;border-radius:50%;background:${d.color}"></span><div class="grow"><div>${esc(d.name)}</div><div class="sub">${S.members.filter((m) => m.departmentId === d.id).length} شخص</div></div><div class="row-actions"><button type="button" class="btn tiny" data-edit-dept="${d.id}">تعديل</button></div></div>`).join('');
+  const projects = S.projects.map((p) => `<div class="list-row"><div class="grow"><div>${esc(p.name)}</div><div class="sub">${esc(p.status || '')} · ${S.tasks.filter((t) => t.project === p.name && t.status !== 'done').length} مهمة مفتوحة</div></div><div class="row-actions"><button type="button" class="btn tiny" data-edit-project="${p.id}">تعديل</button></div></div>`).join('');
+  const integrations = [['Firebase Auth', 'مفعّل — تسجيل دخول حقيقي بإيميل وباسورد'], ['Firestore', 'مفعّل — البيانات والقواعد في السحابة'], ['واتساب', 'غير متصل — مفيش رسائل بتتبعت'], ['Google Calendar', 'غير متصل'], ['GitHub', 'غير متصل — مفيش نشر من التطبيق']]
+    .map(([n, s]) => `<div class="integration"><span class="badge ${s.includes('مفعّل') ? 'emp' : 'off'}">${s.includes('مفعّل') ? 'مفعّل' : 'غير متصل'}</span><div class="grow"><div>${esc(n)}</div><div class="sub">${esc(s)}</div></div><button type="button" class="btn tiny" disabled>${s.includes('مفعّل') ? 'شغال' : 'ربط'}</button></div>`).join('');
 
-  const depts = S.departments.map((d) => {
-    const n = S.members.filter((m) => m.departmentId === d.id).length;
-    return `<div class="list-row">
-      <span class="dot" style="width:12px;height:12px;border-radius:50%;background:${d.color}"></span>
-      <div class="grow"><div>${esc(d.name)}</div><div class="sub">${n} شخص</div></div>
-      <div class="row-actions"><button type="button" class="btn tiny" data-edit-dept="${d.id}">تعديل</button><button type="button" class="btn tiny danger" data-del-dept="${d.id}">مسح</button></div>
-    </div>`;
-  }).join('');
-
-  const integrations = S.integrations.map((i) => `<div class="integration">
-    <span class="badge off">غير متصل</span>
-    <div class="grow"><div>${esc(i.name)}</div><div class="sub">${esc(i.note)}</div></div>
-    <button type="button" class="btn tiny" disabled>ربط</button>
-  </div>`).join('');
-
-  openDrawer('الإعدادات', 'الأشخاص · الأقسام · التوزيع · الصلاحيات · التكاملات', `
-    <div class="section">
-      <h4>الأشخاص (${S.members.length})</h4>
-      <div class="task-list">${people}</div>
-      <div class="form-actions"><button type="button" class="btn gold" id="addMember">أضف عضو</button></div>
+  openDrawer('الإعدادات', 'الفريق · الدعوات · الأقسام · المشاريع · التوزيع · الصلاحيات', `
+    <div class="section"><h4>الفريق (${S.members.length})</h4><div class="task-list">${people}</div></div>
+    <div class="section"><h4>دعوات مفتوحة (${S.invites.length})</h4>
+      <div class="task-list">${invites || '<p class="empty">مفيش دعوات</p>'}</div>
+      <div class="form-actions"><button type="button" class="btn gold" id="addInvite">ادعُ عضو بإيميل</button></div>
+      <p class="note">اللي بتعمله: بتضيف الإيميل هنا → العضو يفتح نفس لينك التطبيق → «إنشاء حساب» بنفس الإيميل → يحدد باسورده بنفسه. مفيش باسورد بيتبعت في أي مكان.</p>
     </div>
-
-    <div class="section">
-      <h4>الأقسام (${S.departments.length})</h4>
-      <div class="task-list">${depts}</div>
-      <div class="form-actions"><button type="button" class="btn" id="addDept">أضف قسم</button></div>
+    <div class="section"><h4>الأقسام (${S.departments.length})</h4><div class="task-list">${depts}</div><div class="form-actions"><button type="button" class="btn" id="addDept">أضف قسم</button></div></div>
+    <div class="section"><h4>المشاريع (${S.projects.length})</h4><div class="task-list">${projects}</div><div class="form-actions"><button type="button" class="btn" id="addProject2">أضف مشروع</button></div></div>
+    <div class="section"><h4>توزيع المكتب</h4><p class="note">تقدر تسحب أي قسم/غرفة/لوحة مهام في نسخة 3D وتغيّر مكانه، والتوزيع بيتحفظ في السحابة.</p>
+      <div class="form-actions"><button type="button" class="btn ${layoutEdit ? 'gold' : ''}" id="toggleLayout">${layoutEdit ? 'خلصت تعديل التوزيع' : 'فعّل تعديل التوزيع'}</button><button type="button" class="btn" id="resetLayout">رجّع التوزيع الافتراضي</button></div>
     </div>
-
-    <div class="section">
-      <h4>توزيع المكتب</h4>
-      <p class="note">تقدر تسحب أي قسم أو غرفة الاجتماعات أو لوحة المهام في نسخة 3D وتغيّر مكانها، والتوزيع بيتحفظ.</p>
-      <div class="form-actions">
-        <button type="button" class="btn ${layoutEdit ? 'gold' : ''}" id="toggleLayout">${layoutEdit ? 'خلصت تعديل التوزيع' : 'فعّل تعديل التوزيع'}</button>
-        <button type="button" class="btn" id="resetLayout">رجّع التوزيع الافتراضي</button>
-      </div>
+    <div class="section"><h4>الصلاحيات</h4><p class="note">المالك (${esc((S.members.find((m) => m.isOwner) || {}).email || DB.OWNER_EMAIL)}) بيشوف كل الشغل وبيعدّل الفريق والأقسام والمشاريع والعملاء. العضو بيشوف ويعدّل مهامه ومهام قسمه بس، ومش بيقدر يفتح الإعدادات ولا العملاء. القواعد متطبقة في Firestore نفسه (rules) مش في الواجهة بس — أي وصول من غير تسجيل دخول مرفوض.</p></div>
+    <div class="section"><h4>التكاملات</h4><div class="task-list">${integrations}</div></div>
+    <div class="section"><h4>البيانات التجريبية</h4>
+      <p class="note">${S.tasks.some((t) => t.demo) || S.leads.some((l) => l.demo) ? 'في بيانات تجريبية محمّلة دلوقتي (معلّمة «تجريبي»).' : 'مفيش بيانات تجريبية.'}</p>
+      <div class="form-actions"><button type="button" class="btn" id="seedDemo">حمّل بيانات تجريبية</button><button type="button" class="btn danger" id="clearDemo">امسح البيانات التجريبية</button><button type="button" class="btn" id="exportData">صدّر JSON</button></div>
     </div>
-
-    <div class="section">
-      <h4>الصلاحيات</h4>
-      <p class="note">
-        المالك (${esc((S.members.find((m) => m.isOwner) || {}).name || '—')}) بيشوف كل الشغل وبيعدّل الإعدادات والأشخاص والأقسام والعملاء.
-        أعضاء الفريق بيشوفوا مهامهم ومهام قسمهم بس، ومش بيقدروا يفتحوا الإعدادات أو العملاء.
-        <br><b>تنبيه مهم:</b> النسخة دي من غير تسجيل دخول حقيقي — تبديل المستخدم فوق للمعاينة بس. أي حد يفتح اللينك يقدر يبدّل. الصلاحيات الحقيقية محتاجة ربط Firebase Auth.
-      </p>
-    </div>
-
-    <div class="section">
-      <h4>التكاملات</h4>
-      <div class="task-list">${integrations}</div>
-      <p class="note">كل التكاملات معطّلة في النسخة الأولى: مفيش رسائل بتتبعت، مفيش نشر، ومفيش تغيير بيانات خارج التطبيق من غير موافقة صريحة.</p>
-    </div>
-
-    <div class="section">
-      <h4>البيانات</h4>
-      <p class="note">البيانات محفوظة في المتصفح (localStorage) وبيفضل بعد الريلود على نفس الجهاز والمتصفح. ${S.meta.demo ? 'فيها بيانات تجريبية دلوقتي.' : 'مفيش بيانات تجريبية.'}</p>
-      <div class="form-actions">
-        <button type="button" class="btn" id="exportData">صدّر JSON</button>
-        <button type="button" class="btn" id="importData">استورد JSON</button>
-        <button type="button" class="btn" id="resetDemo">رجّع البيانات التجريبية</button>
-        <button type="button" class="btn danger" id="clearDemo">امسح البيانات التجريبية</button>
-      </div>
-      <input type="file" id="importFile" accept="application/json" class="hidden">
-    </div>
+    <div class="section"><h4>الحساب</h4><p class="note">${esc((ME || {}).email || '')}</p><div class="form-actions"><button type="button" class="btn danger" id="logoutBtn">تسجيل خروج</button></div></div>
   `, {
     after(root) {
       $$('[data-edit-member]', root).forEach((b) => b.addEventListener('click', () => openMemberForm(b.dataset.editMember)));
       $$('[data-del-member]', root).forEach((b) => b.addEventListener('click', () => {
         const m = memberById(b.dataset.delMember);
-        if (!confirm(`تمسح ${m.name}؟ مهامه هتفضل من غير مسؤول.`)) return;
+        if (!confirm(`تمسح ${m.name} من الفريق؟ (حسابه في Firebase Auth بيفضل موجود ومش هيقدر يدخل غير لما تدعوه تاني)`)) return;
         S.members = S.members.filter((x) => x.id !== m.id);
-        S.tasks.forEach((t) => { if (t.ownerId === m.id) t.ownerId = null; });
-        if (S.currentUserId === m.id) S.currentUserId = (S.members.find((x) => x.isOwner) || S.members[0] || {}).id;
+        S.tasks.forEach((t) => { if (t.ownerId === m.id) t.ownerId = ''; });
+        persist(); renderAll(); openSettings();
+      }));
+      $$('[data-copy-invite]', root).forEach((b) => b.addEventListener('click', async () => {
+        const link = location.origin + location.pathname;
+        try { await navigator.clipboard.writeText(link); toast('اتنسخ اللينك: ' + link); } catch (e) { toast(link); }
+      }));
+      $$('[data-del-invite]', root).forEach((b) => b.addEventListener('click', () => {
+        S.invites = S.invites.filter((i) => i.email !== b.dataset.delInvite);
         persist(); renderAll(); openSettings();
       }));
       $$('[data-edit-dept]', root).forEach((b) => b.addEventListener('click', () => openDeptForm(b.dataset.editDept)));
-      $$('[data-del-dept]', root).forEach((b) => b.addEventListener('click', () => {
-        const d = deptById(b.dataset.delDept);
-        if (S.members.some((m) => m.departmentId === d.id)) return toast('فيه أعضاء في القسم — انقلهم الأول');
-        if (!confirm(`تمسح قسم ${d.name}؟`)) return;
-        S.departments = S.departments.filter((x) => x.id !== d.id);
-        persist(); renderAll(); openSettings();
-      }));
-      $('#addMember', root).addEventListener('click', () => openMemberForm(null));
+      $$('[data-edit-project]', root).forEach((b) => b.addEventListener('click', () => openProjectForm(b.dataset.editProject)));
+      $('#addInvite', root).addEventListener('click', () => openInviteForm());
       $('#addDept', root).addEventListener('click', () => openDeptForm(null));
-      $('#toggleLayout', root).addEventListener('click', () => {
-        setLayoutEdit(!layoutEdit);
-        openSettings();
-      });
-      $('#resetLayout', root).addEventListener('click', () => {
-        const base = DB.seed();
-        S.layout = base.layout;
-        S.departments.forEach((d, i) => {
-          const b = base.departments[i];
-          if (b) { d.x = b.x; d.z = b.z; }
-        });
-        persist(); renderAll();
-        toast('رجّع التوزيع الافتراضي');
-        openSettings();
-      });
+      $('#addProject2', root).addEventListener('click', () => openProjectForm(null));
+      $('#toggleLayout', root).addEventListener('click', () => { setLayoutEdit(!layoutEdit); openSettings(); });
+      $('#resetLayout', root).addEventListener('click', () => { S.layout = clone(DB.DEFAULT_LAYOUTS); persist(); renderAll(); toast('رجّع التوزيع الافتراضي'); openSettings(); });
+      $('#seedDemo', root).addEventListener('click', async () => { await DB.seedDemoData(ME.id); toast('اتحمّلت بيانات تجريبية'); setTimeout(openSettings, 800); });
+      $('#clearDemo', root).addEventListener('click', async () => { if (!confirm('تمسح البيانات التجريبية؟')) return; await DB.clearDemoData(S); toast('اتمسحت'); setTimeout(openSettings, 800); });
       $('#exportData', root).addEventListener('click', () => {
         const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = 'waad-office-data.json';
-        a.click();
-        URL.revokeObjectURL(a.href);
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'waad-office-data.json'; a.click(); URL.revokeObjectURL(a.href);
       });
-      $('#importData', root).addEventListener('click', () => $('#importFile', root).click());
-      $('#importFile', root).addEventListener('change', async (ev) => {
-        const file = ev.target.files[0];
-        if (!file) return;
-        try {
-          const text = await file.text();
-          S = DB.replaceAll(JSON.parse(text));
-          renderAll();
-          toast('اتستوردت البيانات');
-          openSettings();
-        } catch (e) {
-          toast('الملف مش صالح');
-        }
-      });
-      $('#resetDemo', root).addEventListener('click', () => {
-        if (!confirm('ترجّع البيانات التجريبية وتمسح اللي عدّلته؟')) return;
-        S = DB.resetDemo();
-        renderAll(); toast('رجعت البيانات التجريبية'); openSettings();
-      });
-      $('#clearDemo', root).addEventListener('click', () => {
-        if (!confirm('تمسح كل البيانات التجريبية (أشخاص ومهام وعملاء) وتسيب المالك بس؟')) return;
-        S = DB.clearDemo();
-        renderAll(); toast('اتمسحت البيانات التجريبية'); openSettings();
+      $('#logoutBtn', root).addEventListener('click', () => DB.logout());
+    },
+  });
+}
+
+function openInviteForm() {
+  openDrawer('دعوة عضو', 'إيميل + اسم + قسم', `
+    <div class="field"><label>إيميل العضو</label><input id="iEmail" type="email" placeholder="name@example.com"></div>
+    <div class="field"><label>الاسم</label><input id="iName" placeholder="اسم العضو"></div>
+    <div class="form-row"><div class="field"><label>القسم</label><select id="iDept">${S.departments.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></div><div class="field"><label>المسمى</label><input id="iTitle" placeholder="مثال: مطوّر تنفيذ"></div></div>
+    <div class="form-actions"><button type="button" class="btn gold" id="iSave">اعمل الدعوة</button><button type="button" class="btn ghost" id="iBack">رجوع</button></div>
+    <p class="note">بعد الدعوة: ابعتله لينك التطبيق، وهو يعمل «إنشاء حساب» بنفس الإيميل ويحدد باسورده.</p>
+  `, {
+    after(root) {
+      $('#iBack', root).addEventListener('click', openSettings);
+      $('#iSave', root).addEventListener('click', async () => {
+        const email = $('#iEmail', root).value.trim().toLowerCase();
+        if (!email.includes('@')) return toast('اكتب إيميل صحيح');
+        await DB.createInvite(email, { name: $('#iName', root).value.trim(), departmentId: $('#iDept', root).value, title: $('#iTitle', root).value.trim(), role: 'member' });
+        toast('اتعملت الدعوة — ابعتله لينك التطبيق');
+        openSettings();
       });
     },
   });
 }
 
 function openMemberForm(id) {
-  const isNew = !id;
-  const m = isNew
-    ? { id: DB.uid('m'), name: '', title: '', departmentId: (S.departments[0] || {}).id, kind: 'employee', presence: 'available', color: '#3fae86', responsibilities: [], lastUpdate: { text: 'اتضاف للفريق', at: new Date().toISOString() }, demo: false }
-    : memberById(id);
+  const m = memberById(id);
   if (!m) return;
-  openDrawer(isNew ? 'عضو جديد' : 'تعديل عضو', m.name || '', `
+  openDrawer('تعديل عضو', m.name, `
     <div class="field"><label>الاسم</label><input id="mName" value="${esc(m.name)}"></div>
-    <div class="field"><label>المسمى</label><input id="mTitle" value="${esc(m.title)}" placeholder="مثال: مطوّر تنفيذ"></div>
-    <div class="form-row">
-      <div class="field"><label>القسم</label><select id="mDept">${S.departments.map((d) => `<option value="${d.id}" ${d.id === m.departmentId ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
-      <div class="field"><label>النوع</label><select id="mKind">
-        <option value="employee" ${m.kind === 'employee' ? 'selected' : ''}>موظف حقيقي</option>
-        <option value="demo" ${m.kind === 'demo' ? 'selected' : ''}>أفاتار تجريبي</option>
-        <option value="ai" ${m.kind === 'ai' ? 'selected' : ''}>مساعد ذكاء اصطناعي</option>
-      </select></div>
-    </div>
-    <div class="form-row">
-      <div class="field"><label>حالة التواجد</label><select id="mPresence">${DB.PRESENCE.map((p) => `<option value="${p.id}" ${p.id === m.presence ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div>
-      <div class="field"><label>لون الأفاتار</label><input id="mColor" type="color" value="${esc(m.color)}"></div>
-    </div>
+    <div class="field"><label>المسمى</label><input id="mTitle" value="${esc(m.title)}"></div>
+    <div class="form-row"><div class="field"><label>القسم</label><select id="mDept">${S.departments.map((d) => `<option value="${d.id}" ${d.id === m.departmentId ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div><div class="field"><label>حالة التواجد</label><select id="mPresence">${DB.PRESENCE.map((p) => `<option value="${p.id}" ${p.id === m.presence ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div></div>
+    <div class="field"><label>لون الأفاتار</label><input id="mColor" type="color" value="${esc(m.color || '#4a86d8')}"></div>
     <div class="field"><label>المسؤوليات (سطر لكل مسؤولية)</label><textarea id="mResp">${esc((m.responsibilities || []).join('\n'))}</textarea></div>
     <div class="form-actions"><button type="button" class="btn gold" id="mSave">احفظ</button><button type="button" class="btn ghost" id="mBack">رجوع</button></div>
   `, {
@@ -906,23 +701,8 @@ function openMemberForm(id) {
       $('#mSave', root).addEventListener('click', () => {
         const name = $('#mName', root).value.trim();
         if (!name) return toast('اكتب الاسم');
-        Object.assign(m, {
-          name,
-          title: $('#mTitle', root).value.trim(),
-          departmentId: $('#mDept', root).value,
-          kind: $('#mKind', root).value,
-          presence: $('#mPresence', root).value,
-          color: $('#mColor', root).value,
-          responsibilities: $('#mResp', root).value.split('\n').map((s) => s.trim()).filter(Boolean),
-          demo: $('#mKind', root).value === 'demo',
-        });
-        if (isNew) {
-          m.lastUpdate = { text: 'اتضاف للفريق', at: new Date().toISOString() };
-          S.members.push(m);
-          if (S.members.length === 1) S.currentUserId = m.id;
-        }
-        persist(); renderAll(); toast(isNew ? 'اتضاف العضو' : 'اتحفظ');
-        openSettings();
+        Object.assign(m, { name, title: $('#mTitle', root).value.trim(), departmentId: $('#mDept', root).value, presence: $('#mPresence', root).value, color: $('#mColor', root).value, responsibilities: $('#mResp', root).value.split('\n').map((s) => s.trim()).filter(Boolean) });
+        persist(); renderAll(); toast('اتحفظ'); openSettings();
       });
     },
   });
@@ -931,10 +711,9 @@ function openMemberForm(id) {
 function openDeptForm(id) {
   const isNew = !id;
   const d = isNew ? { id: DB.uid('d'), name: '', color: '#3fae86', x: 0, z: -1 } : deptById(id);
-  if (!d) return;
   openDrawer(isNew ? 'قسم جديد' : 'تعديل قسم', d.name || '', `
     <div class="field"><label>اسم القسم</label><input id="dName" value="${esc(d.name)}"></div>
-    <div class="field"><label>لون القسم</label><input id="dColor" type="color" value="${esc(d.color)}"></div>
+    <div class="field"><label>اللون</label><input id="dColor" type="color" value="${esc(d.color)}"></div>
     <div class="form-actions"><button type="button" class="btn gold" id="dSave">احفظ</button><button type="button" class="btn ghost" id="dBack">رجوع</button></div>
   `, {
     after(root) {
@@ -942,11 +721,9 @@ function openDeptForm(id) {
       $('#dSave', root).addEventListener('click', () => {
         const name = $('#dName', root).value.trim();
         if (!name) return toast('اكتب اسم القسم');
-        d.name = name;
-        d.color = $('#dColor', root).value;
+        d.name = name; d.color = $('#dColor', root).value;
         if (isNew) S.departments.push(d);
-        persist(); renderAll(); toast(isNew ? 'اتضاف القسم' : 'اتحفظ');
-        openSettings();
+        persist(); renderAll(); toast('اتحفظ'); openSettings();
       });
     },
   });
@@ -961,10 +738,9 @@ function setLayoutEdit(on) {
 }
 
 async function init3D() {
-  const container = $('#view3d');
   try {
     const mod = await import('./office3d.js');
-    office = mod.createOffice(container, {
+    office = mod.createOffice($('#view3d'), {
       onSelectMember: (id) => openPerson(id),
       onSelectZone: (id) => { if (id) openDepartment(id); },
       onOpenBoard: () => openBoard({ type: 'all' }),
@@ -972,67 +748,37 @@ async function init3D() {
     });
     office.update(S);
     office.setLayoutEdit(layoutEdit);
-    container.classList.remove('failed');
   } catch (err) {
-    console.error('تعذر تشغيل نسخة 3D', err);
+    console.error('3D', err);
     $('#webglFallback').hidden = false;
-    $('#webglFallbackText').textContent = 'نسخة 3D مش اشتغلت على الجهاز ده (WebGL غير متاح أو الملفات مش محمّلة). بنعرض لوحة 2D بنفس الوظائف.';
     setView('2d');
   }
 }
 
 function wireTopbar() {
   $$('#viewToggle button').forEach((b) => b.addEventListener('click', () => {
-    if (b.dataset.view === '3d' && !office) {
-      toast('نسخة 3D مش متاحة على الجهاز ده');
-      return;
-    }
+    if (b.dataset.view === '3d' && !office) return toast('نسخة 3D مش متاحة على الجهاز ده');
     setView(b.dataset.view);
   }));
-  $('#userSelect').addEventListener('change', (ev) => {
-    S.currentUserId = ev.target.value;
-    persist();
-    renderAll();
-    toast(`اتغيّر المستخدم لـ ${memberById(S.currentUserId).name}`);
-  });
   $('#btnToday').addEventListener('click', openToday);
-  $('#btnClearDemo').addEventListener('click', () => {
-    if (!confirm('تمسح كل البيانات التجريبية وتسيب المالك بس؟')) return;
-    S = DB.clearDemo();
-    renderAll();
-    toast('اتمسحت البيانات التجريبية');
+  $('#btnClearDemo').addEventListener('click', async () => {
+    if (!confirm('تمسح البيانات التجريبية؟')) return;
+    await DB.clearDemoData(S); toast('اتمسحت');
   });
   $('#btnSwitch2d').addEventListener('click', () => setView('2d'));
   $('#btnLayoutDone').addEventListener('click', () => setLayoutEdit(false));
   $('#scrim').addEventListener('click', closeDrawer);
+  $('#logoutTop').addEventListener('click', () => DB.logout());
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
 }
 
 function boot() {
+  wireAuth();
   wireTopbar();
-  renderAll();
   const narrow = window.matchMedia('(max-width: 820px)').matches;
   if (narrow) setView('2d');
   init3D().then(() => { if (narrow) setView('2d'); });
-
-  // واجهة اختبار/تشخيص بسيطة (تفيد في الاختبار الآلي)
-  window.WAAD_OFFICE = {
-    state: () => S,
-    addMember: (data) => { openMemberForm(null); return 'form'; },
-    addTask: (data) => {
-      const t = Object.assign({
-        id: DB.uid('t'), title: 'مهمة اختبار', project: 'اختبار', departmentId: S.departments[0].id,
-        ownerId: S.members[0].id, due: todayISO(), status: 'new', priority: 'متوسطة', output: 'مخرَج', needsOwner: false,
-      }, data || {});
-      S.tasks.push(t); persist(); renderAll(); return t.id;
-    },
-    setStatus: (taskId, status) => {
-      const t = S.tasks.find((x) => x.id === taskId);
-      if (!t) return false;
-      t.status = status; t.updated = new Date().toISOString(); persist(); renderAll(); return true;
-    },
-    reset: () => { S = DB.resetDemo(); renderAll(); return true; },
-  };
+  bootAuth();
 }
 
 boot();
