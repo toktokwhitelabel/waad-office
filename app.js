@@ -47,7 +47,7 @@ function canSeeLeads() {
   if (!ME) return false;
   if (isOwner()) return true;
   const d = deptById(ME.departmentId);
-  return Boolean(d && d.name.includes('مبيعات'));
+  return Boolean(d && (d.id === 'd-sales' || (d.name || '').includes('مبيعات')));
 }
 function visibleTasks() {
   if (!ME) return [];
@@ -518,7 +518,11 @@ function openToday() {
     ${block('مستني قرار المالك', tasks.filter((t) => t.status !== 'done' && t.needsOwner), 'مفيش حاجة مستنية قرار')}
     ${block('بانتظار المراجعة', tasks.filter((t) => t.status === 'review'), 'مفيش حاجة في المراجعة')}
     ${block('مفتوح بدون تاريخ استحقاق', tasks.filter((t) => t.status !== 'done' && !t.due), 'مفيش شغل مفتوح بدون تاريخ')}
-  `, { after(root) { $$('[data-task]', root).forEach((b) => b.addEventListener('click', () => openTaskEditor(b.dataset.task))); $$('[data-handoff]', root).forEach((b) => b.addEventListener('click', () => openHandoff(b.dataset.handoff))); } });
+    ${canSeeLeads() ? `
+      <div class="section"><h4>عملاء مستنيين رد (${S.leads.filter((l) => l.waitingReply && leadIsOpen(l)).length})</h4><div class="task-list">${S.leads.filter((l) => l.waitingReply && leadIsOpen(l)).map(leadCard).join('') || '<p class="empty">مفيش عميل مستني رد</p>'}</div></div>
+      <div class="section"><h4>متابعة عملاء النهاردة أو فاتت (${S.leads.filter((l) => leadIsOpen(l) && l.nextDate && l.nextDate <= todayISO()).length})</h4><div class="task-list">${S.leads.filter((l) => leadIsOpen(l) && l.nextDate && l.nextDate <= todayISO()).map(leadCard).join('') || '<p class="empty">مفيش متابعة مستحقة</p>'}</div></div>
+    ` : ''}
+  `, { after(root) { $$('[data-task]', root).forEach((b) => b.addEventListener('click', () => openTaskEditor(b.dataset.task))); $$('[data-handoff]', root).forEach((b) => b.addEventListener('click', () => openHandoff(b.dataset.handoff))); $$('[data-lead]', root).forEach((b) => b.addEventListener('click', () => openLeadForm(b.dataset.lead))); } });
 }
 
 // ---------------- المشاريع ----------------
@@ -583,13 +587,41 @@ function openProjectForm(id) {
 }
 
 // ---------------- عملاء ----------------
+const leadMoney = (v) => (v || v === 0) && Number(v) > 0 ? Number(v).toLocaleString('ar-EG') + ' جنيه' : '—';
+const leadIsOpen = (l) => l.stage !== 'اتفقنا' && l.stage !== 'خسرناه';
+function leadCard(l) {
+  const late = l.nextDate && daysBetween(l.nextDate, todayISO()) < 0;
+  const isToday = l.nextDate && l.nextDate === todayISO();
+  return `<div class="task"><h5>${esc(l.name)}${l.demo ? ' <span class="badge demo">تجريبي</span>' : ''}</h5>
+    <div class="meta"><span class="chip">${esc(l.stage)}</span>${l.company ? `<span class="chip">${esc(l.company)}</span>` : ''}${l.source ? `<span class="chip">${esc(l.source)}</span>` : ''}${l.waitingReply && leadIsOpen(l) ? '<span class="chip" style="color:#e2b04a">مستني رد</span>' : ''}</div>
+    <div class="meta">${l.contact ? `<span class="chip">${esc(l.contact)}</span>` : ''}${l.service ? `<span class="chip">${esc(l.service)}</span>` : ''}<span class="chip">القيمة: ${esc(leadMoney(l.value))}</span></div>
+    <div class="meta"><span class="chip">آخر تواصل: ${esc(fmtDate(l.lastContact))}</span><span class="chip ${late ? 'due-late' : isToday ? 'due-today' : ''}">${esc(l.nextStep || 'مفيش خطوة محددة')}${l.nextDate ? ' · ' + esc(fmtDate(l.nextDate)) : ''}</span></div>
+    ${l.notes ? `<div class="meta"><span>${esc(l.notes)}</span></div>` : ''}
+    <div class="task-actions"><button type="button" class="btn tiny" data-lead="${l.id}">تعديل</button></div></div>`;
+}
 function openLeads() {
   if (!canSeeLeads()) return openDrawer('العملاء المحتملون', 'مش مسموح', '<p class="note">الصفحة دي للمالك وقسم المبيعات بس.</p>');
-  const rows = S.leads.map((l) => {
-    const late = l.nextDate && daysBetween(l.nextDate, todayISO()) < 0;
-    return `<div class="task"><h5>${esc(l.name)}${l.demo ? ' <span class="badge demo">تجريبي</span>' : ''}</h5><div class="meta"><span class="chip">${esc(l.stage)}</span><span class="chip">آخر تواصل: ${esc(fmtDate(l.lastContact))}</span><span class="chip ${late ? 'due-late' : ''}">${esc(l.nextStep || '—')} ${l.nextDate ? '· ' + esc(fmtDate(l.nextDate)) : ''}</span></div>${l.notes ? `<div class="meta"><span>${esc(l.notes)}</span></div>` : ''}<div class="task-actions"><button type="button" class="btn tiny" data-lead="${l.id}">تعديل</button></div></div>`;
+  const stages = DB.LEAD_STAGES;
+  const openValue = S.leads.filter(leadIsOpen).reduce((a, l) => a + (Number(l.value) || 0), 0);
+  const won = S.leads.filter((l) => l.stage === 'اتفقنا');
+  const wonValue = won.reduce((a, l) => a + (Number(l.value) || 0), 0);
+  const chips = stages.map((st) => `<span class="chip">${esc(st)}: ${S.leads.filter((l) => l.stage === st).length}</span>`).join('');
+  const grouped = stages.map((st) => {
+    const list = S.leads.filter((l) => l.stage === st);
+    if (!list.length) return '';
+    return `<div class="section"><h4>${esc(st)} (${list.length})</h4><div class="task-list">${list.map(leadCard).join('')}</div></div>`;
   }).join('');
-  openDrawer('العملاء المحتملون', `${S.leads.length} عميل`, `<div class="form-actions">${isOwner() ? '<button type="button" class="btn gold" id="newLead">عميل جديد</button>' : ''}</div><div class="task-list">${rows || '<p class="empty">مفيش عملاء مسجلين</p>'}</div>`, {
+  openDrawer('العملاء المحتملون', `${S.leads.length} عميل · قمع المبيعات`, `
+    <div class="section"><h4>ملخص القمع</h4>
+      <div class="kv">
+        <div class="kv-row">${chips}</div>
+        <div class="kv-row">القيمة المتوقعة الإجمالية (بدون اللي خسرناه): <strong>${esc(leadMoney(openValue))}</strong></div>
+        <div class="kv-row">اتفقنا مع ${won.length} عميل بقيمة <strong>${esc(leadMoney(wonValue))}</strong></div>
+      </div>
+      <div class="form-actions"><button type="button" class="btn gold" id="newLead">عميل جديد</button></div>
+    </div>
+    ${grouped || '<p class="empty">مفيش عملاء مسجلين</p>'}
+  `, {
     after(root) {
       $$('[data-lead]', root).forEach((b) => b.addEventListener('click', () => openLeadForm(b.dataset.lead)));
       const n = $('#newLead', root); if (n) n.addEventListener('click', () => openLeadForm(null));
@@ -598,13 +630,20 @@ function openLeads() {
 }
 function openLeadForm(id) {
   const isNew = !id;
-  const l = isNew ? { id: DB.uid('l'), name: '', stage: DB.LEAD_STAGES[0], source: '', lastContact: todayISO(), nextStep: '', nextDate: todayISO(), notes: '' } : S.leads.find((x) => x.id === id);
+  const l = isNew
+    ? { id: DB.uid('l'), name: '', company: '', contact: '', stage: DB.LEAD_STAGES[0], source: '', service: '', value: '', lastContact: todayISO(), nextStep: '', nextDate: todayISO(), waitingReply: false, notes: '' }
+    : S.leads.find((x) => x.id === id);
+  const stageOpts = DB.LEAD_STAGES.map((st) => `<option ${st === l.stage ? 'selected' : ''}>${esc(st)}</option>`).join('');
+  const sourceOpts = DB.LEAD_SOURCES.map((sc) => `<option ${sc === l.source ? 'selected' : ''}>${esc(sc)}</option>`).join('');
   openDrawer(isNew ? 'عميل محتمل جديد' : 'تعديل عميل', l.name || '', `
-    <div class="field"><label>الاسم</label><input id="lName" value="${esc(l.name)}"></div>
-    <div class="form-row"><div class="field"><label>المرحلة</label><select id="lStage">${DB.LEAD_STAGES.map((s) => `<option ${s === l.stage ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div><div class="field"><label>المصدر</label><input id="lSource" value="${esc(l.source)}"></div></div>
+    <div class="form-row"><div class="field"><label>الاسم</label><input id="lName" value="${esc(l.name)}"></div><div class="field"><label>الشركة / النشاط</label><input id="lCompany" value="${esc(l.company || '')}"></div></div>
+    <div class="form-row"><div class="field"><label>رقم أو إيميل</label><input id="lContact" value="${esc(l.contact || '')}"></div><div class="field"><label>المصدر</label><select id="lSource">${sourceOpts}</select></div></div>
+    <div class="form-row"><div class="field"><label>المرحلة</label><select id="lStage">${stageOpts}</select></div><div class="field"><label>القيمة المتوقعة (جنيه)</label><input id="lValue" type="number" inputmode="numeric" value="${esc(String(l.value || ''))}"></div></div>
+    <div class="field"><label>الخدمة اللي مهتم بيها</label><input id="lService" value="${esc(l.service || '')}"></div>
     <div class="form-row"><div class="field"><label>آخر تواصل</label><input id="lLast" type="date" value="${esc(l.lastContact)}"></div><div class="field"><label>تاريخ الخطوة الجاية</label><input id="lNextDate" type="date" value="${esc(l.nextDate)}"></div></div>
     <div class="field"><label>الخطوة الجاية</label><input id="lNextStep" value="${esc(l.nextStep)}"></div>
-    <div class="field"><label>ملاحظات</label><textarea id="lNotes">${esc(l.notes)}</textarea></div>
+    <div class="field"><label><input id="lWaiting" type="checkbox" ${l.waitingReply ? 'checked' : ''}> مستني رد منه</label></div>
+    <div class="field"><label>ملاحظات</label><textarea id="lNotes">${esc(l.notes || '')}</textarea></div>
     <div class="form-actions"><button type="button" class="btn gold" id="lSave">احفظ</button>${!isNew ? '<button type="button" class="btn danger" id="lDelete">امسح</button>' : ''}<button type="button" class="btn ghost" id="lClose">رجوع</button></div>
   `, {
     after(root) {
@@ -612,7 +651,20 @@ function openLeadForm(id) {
       $('#lSave', root).addEventListener('click', () => {
         const name = $('#lName', root).value.trim();
         if (!name) return toast('اكتب اسم العميل');
-        Object.assign(l, { name, stage: $('#lStage', root).value, source: $('#lSource', root).value.trim(), lastContact: $('#lLast', root).value, nextDate: $('#lNextDate', root).value, nextStep: $('#lNextStep', root).value.trim(), notes: $('#lNotes', root).value.trim() });
+        Object.assign(l, {
+          name,
+          company: $('#lCompany', root).value.trim(),
+          contact: $('#lContact', root).value.trim(),
+          stage: $('#lStage', root).value,
+          source: $('#lSource', root).value,
+          service: $('#lService', root).value.trim(),
+          value: $('#lValue', root).value,
+          lastContact: $('#lLast', root).value,
+          nextDate: $('#lNextDate', root).value,
+          nextStep: $('#lNextStep', root).value.trim(),
+          waitingReply: $('#lWaiting', root).checked,
+          notes: $('#lNotes', root).value.trim(),
+        });
         if (isNew) S.leads.push(l);
         persist(); renderAll(); toast('اتحفظ'); openLeads();
       });
