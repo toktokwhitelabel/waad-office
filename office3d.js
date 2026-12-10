@@ -3,8 +3,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 
 const ZONE_W = 4.6;
 const ZONE_D = 3.4;
-const FLOOR_W = 27;
-const FLOOR_D = 19;
+const FLOOR_W = 32;
+const FLOOR_D = 26;
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -126,11 +126,11 @@ export function createOffice(container, opts = {}) {
   renderer.shadowMap.enabled = false;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x071a14, 34, 62);
+  scene.fog = new THREE.Fog(0x071a14, 44, 82);
 
   const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 200);
-  const target = new THREE.Vector3(0, 0, 0.5);
-  const orbit = { theta: 0, phi: 0.74, radius: 29 };
+  const target = new THREE.Vector3(0, 0, 0);
+  const orbit = { theta: 0, phi: 0.72, radius: 38 };
 
   function applyCamera() {
     const r = orbit.radius;
@@ -160,7 +160,7 @@ export function createOffice(container, opts = {}) {
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
 
-  const grid = new THREE.GridHelper(FLOOR_W, 27, 0x1d5a46, 0x17493a);
+  const grid = new THREE.GridHelper(FLOOR_W, 32, 0x1d5a46, 0x17493a);
   grid.position.y = 0.006;
   scene.add(grid);
 
@@ -583,10 +583,10 @@ export function createOffice(container, opts = {}) {
       }
     },
     resetView() {
-      target.set(0, 0, 0.5);
+      target.set(0, 0, 0);
       orbit.theta = 0;
-      orbit.phi = 0.74;
-      orbit.radius = 29;
+      orbit.phi = 0.72;
+      orbit.radius = 38;
       applyCamera();
     },
     dispose() {
