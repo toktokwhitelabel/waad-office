@@ -788,6 +788,7 @@ function openDocs() {
     <div class="meta"><span class="chip">${esc(money(docTotal(i)))}</span><span class="chip">استحقاق: ${esc(fmtDate(i.dueDate))}</span><span class="chip ${invoiceState(i).key === 'late' ? 'due-late' : invoiceState(i).key === 'due' ? 'due-today' : ''}">${esc(invoiceState(i).label)}</span></div>
     <div class="task-actions"><button type="button" class="btn tiny" data-open-invoice="${i.id}">فتح</button></div></div>`).join('');
   openDrawer('العروض والفواتير', `${(S.quotes || []).length} عرض · ${invs.length} فاتورة · ${(S.contracts || []).length} اتفاقية`, `
+    <div class="form-actions"><button type="button" class="btn gold" id="quickInv">فاتورة / دفعة سريعة</button></div>
     <div class="section"><h4>الملخص المالي</h4><div class="kv">
       <div class="kv-row">مستحقة: <strong>${esc(money(sum('due')))}</strong></div>
       <div class="kv-row">مدفوعة: <strong>${esc(money(sum('paid')))}</strong></div>
@@ -804,6 +805,8 @@ function openDocs() {
       $$('[data-open-invoice]', root).forEach((b) => b.addEventListener('click', () => openInvoiceView(b.dataset.openInvoice)));
       $$('[data-open-contract]', root).forEach((b) => b.addEventListener('click', () => openContractView(b.dataset.openContract)));
       $$('[data-new-doc]', root).forEach((b) => b.addEventListener('click', () => openContractForm(null, null, b.dataset.newDoc)));
+      const qi = $('#quickInv', root);
+      if (qi) qi.addEventListener('click', () => openQuickInvoice());
     },
   });
 }
@@ -1396,6 +1399,7 @@ function openMetrics() {
       ${metricCard('اشتراكات نشطة', m.subs.count == null ? '—' : String(m.subs.count), m.subs.count == null ? 'محتاج تسجيل من الإعدادات' : (m.subs.note || 'مسجّل يدويًا'), '#3fae86')}
       ${metricCard('أول عيادة اشتركت', m.firstClinic ? m.firstClinic.name : '—', m.firstClinic ? fmtDate(m.firstClinic.date) : 'لسه مفيش عيادة مشتركة مسجلة', '#8a7cf6')}
     </div>
+    <div class="form-actions"><button type="button" class="btn gold" id="newInvoice">سجّل فاتورة / دفعة</button><button type="button" class="btn" id="newClient">عميل جديد</button></div>
     <div class="section"><h4>الأرقام دي جاية منين</h4>
       <div class="kv">
         <div class="kv-row">دخل الشهر وعدد العملاء: <strong>محسوبين من الفواتير والعروض والاتفاقيات والعملاء المسجلين في المكتب</strong> — أي فاتورة مدفوعة الشهر ده بتدخل تلقائي.</div>
@@ -1416,6 +1420,54 @@ function openMetrics() {
     after(root) {
       const b = $('#editMetrics', root);
       if (b) b.addEventListener('click', openMetricsForm);
+      const ni = $('#newInvoice', root);
+      if (ni) ni.addEventListener('click', () => openQuickInvoice());
+      const nc = $('#newClient', root);
+      if (nc) nc.addEventListener('click', () => openLeadForm(null));
+    },
+  });
+}
+
+// تسجيل فاتورة أو دفعة في ٤ خانات: اسم العميل، المبلغ، التاريخ، مدفوعة ولا لأ
+function openQuickInvoice(preset = {}) {
+  openDrawer('تسجيل فاتورة أو دفعة', 'اسم العميل · المبلغ · التاريخ · مدفوعة ولا لأ', `
+    <div class="field"><label>اسم العميل</label><input id="qiName" value="${esc(preset.name || '')}" placeholder="مثال: عيادة جاسمين سنتر"></div>
+    <div class="form-row">
+      <div class="field"><label>المبلغ (جنيه)</label><input id="qiAmount" type="number" inputmode="numeric" placeholder="3000"></div>
+      <div class="field"><label>التاريخ</label><input id="qiDate" type="date" value="${todayISO()}"></div>
+    </div>
+    <div class="form-row">
+      <div class="field"><label>الحالة</label><select id="qiStatus"><option value="paid">مدفوعة</option><option value="due">غير مدفوعة (مستحقة)</option></select></div>
+      <div class="field"><label>البيان (اختياري)</label><input id="qiDesc" placeholder="دفعة أولى تطبيق عيادة"></div>
+    </div>
+    <div class="form-actions"><button type="button" class="btn gold" id="qiSave">احفظ</button><button type="button" class="btn ghost" id="qiBack">رجوع</button></div>
+    <p class="note">بتتحسب على طول في «أرقام الشركة»: الفاتورة المدفوعة بتدخل دخل الشهر، والعميل بيتضاف لعدد العملاء باسمه من غير ما تسجله في مكان تاني.</p>
+  `, {
+    after(root) {
+      $('#qiBack', root).addEventListener('click', openMetrics);
+      $('#qiSave', root).addEventListener('click', () => {
+        const name = $('#qiName', root).value.trim();
+        const amount = Number($('#qiAmount', root).value);
+        if (!name) return toast('اكتب اسم العميل');
+        if (!amount || amount <= 0) return toast('اكتب المبلغ');
+        const paid = $('#qiStatus', root).value === 'paid';
+        const date = $('#qiDate', root).value || todayISO();
+        const inv = {
+          id: DB.uid('inv'),
+          number: nextDocNumber(S.invoices, 'INV'),
+          clientName: name,
+          items: [{ desc: $('#qiDesc', root).value.trim() || 'دفعة', qty: 1, price: amount }],
+          status: paid ? 'مدفوعة' : 'مستحقة',
+          date,
+          dueDate: date,
+          notes: '',
+        };
+        S.invoices.push(inv);
+        persist();
+        renderAll();
+        toast((paid ? 'اتسجلت دفعة مدفوعة: ' : 'اتسجلت فاتورة مستحقة: ') + money(amount));
+        openMetrics();
+      });
     },
   });
 }
