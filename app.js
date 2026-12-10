@@ -1,4 +1,4 @@
-// app.js — المكتب الافتراضي لشركة الوعد (Firebase Auth + Firestore)
+// app.js — شركة الوعد (Firebase Auth + Firestore)
 import * as DB from './data.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -222,14 +222,15 @@ function renderSidebar() {
   const deptRows = S.departments.map((d) => {
     const people = S.members.filter((x) => x.departmentId === d.id).length;
     const open = tasks.filter((t) => t.departmentId === d.id && t.status !== 'done').length;
-    return `<button type="button" class="nav-item" data-dept="${d.id}"><span class="dot" style="background:${d.color}"></span><span>${esc(d.name)}</span><span class="count">${people} شخص · ${open} مهمة</span></button>`;
+    return `<button type="button" class="nav-item" data-dept="${d.id}"><span class="dot" style="background:${d.color}"></span><span>${esc(d.name)}</span><span class="count">${people} موظف · ${open} مهمة</span></button>`;
   }).join('');
   const memberRow = (p) => {
     const open = tasks.filter((t) => t.ownerId === p.id && t.status !== 'done').length;
-    return `<button type="button" class="nav-item" data-member="${p.id}"><span class="dot" style="background:${presenceColor(p.presence)}"></span><span>${esc(p.name)}</span><span class="count">${isAI(p) ? 'مساعد ذكي' : open + ' مهمة'}</span></button>`;
+    const tail = isAI(p) ? `<span class="count" title="${esc(p.title || '')}">${esc(p.title || 'مساعد ذكي')}</span>` : `<span class="count">${open} مهمة</span>`;
+    return `<button type="button" class="nav-item" data-member="${p.id}"><span class="dot" style="background:${presenceColor(p.presence)}"></span><span>${esc(p.name)}${isAI(p) ? ' <i class="ai-badge">AI</i>' : ''}</span>${tail}</button>`;
   };
-  const peopleRows = humans().map(memberRow).join('');
-  const aiRows = ais().map(memberRow).join('');
+  const staffSorted = S.members.slice().sort((a, b) => (isAI(a) ? 1 : 0) - (isAI(b) ? 1 : 0));
+  const staffRows = staffSorted.map(memberRow).join('');
   const projectRows = S.projects.map((p) => {
     const open = tasks.filter((t) => t.project === p.name && t.status !== 'done').length;
     return `<button type="button" class="nav-item" data-project="${p.id}"><span class="dot" style="background:${p.status === 'شغال' ? '#3fae86' : p.status === 'متوقف' ? '#e2604a' : '#c9a227'}"></span><span>${esc(p.name)}</span><span class="count">${open} مفتوحة</span></button>`;
@@ -245,8 +246,7 @@ function renderSidebar() {
     </div></div>
     <div class="side-block"><h3>الأقسام</h3><div class="nav-list">${deptRows || '<p class="empty">مفيش أقسام</p>'}</div></div>
     <div class="side-block"><h3>المشاريع</h3><div class="nav-list">${projectRows || '<p class="empty">مفيش مشاريع</p>'}</div></div>
-    ${ais().length ? `<div class="side-block"><h3>مساعدين أذكياء (${ais().length})</h3><div class="nav-list">${aiRows}</div></div>` : ''}
-    <div class="side-block"><h3>الفريق البشري (${humans().length})</h3><div class="nav-list">${peopleRows || '<p class="empty">مفيش أعضاء بشريين غيرك</p>'}</div></div>
+    <div class="side-block"><h3>الموظفين (${S.members.length})</h3><div class="nav-list">${staffRows || '<p class="empty">مفيش موظفين لسه</p>'}</div></div>
     <div class="side-block"><p class="note">${esc(ME ? ME.name : '')} — ${esc(ME ? ME.title : '')} · ${isOwner() ? 'كل الصلاحيات' : 'شغلك وقسمك بس'}</p></div>`;
 
   $$('[data-dept]', $('#sidebar')).forEach((b) => b.addEventListener('click', () => { openDepartment(b.dataset.dept); if (currentView === '3d' && office) office.focusDepartment(b.dataset.dept); }));
@@ -318,8 +318,8 @@ function openPerson(id) {
   const done = S.tasks.filter((t) => t.ownerId === id && t.status === 'done');
   if (isAI(m)) {
     const deptTasks = S.tasks.filter((t) => t.departmentId === m.departmentId && t.status !== 'done');
-    openDrawer(m.name, 'مساعد ذكي · ' + (dept ? dept.name : ''), `
-      <div class="person-head">${avatarChip(m, 56)}<div style="display:flex;flex-direction:column;gap:6px"><strong style="font-size:1rem">${esc(m.name)}</strong><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="badge" style="border-color:#37d39b;color:#9df0cd">مساعد ذكي (AI)</span><span class="badge"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${presenceColor(m.presence)}"></i> ${esc(DB.presenceOf(m.presence).label)}</span></div><span class="sub">مش موظف بشري · مش بيتحسب في الفريق</span></div></div>
+    openDrawer(m.name + ' — ' + (m.title || 'مساعد ذكي'), 'مساعد ذكي · ' + (dept ? dept.name : ''), `
+      <div class="person-head">${avatarChip(m, 56)}<div style="display:flex;flex-direction:column;gap:6px"><strong style="font-size:1rem">${esc(m.name)} — ${esc(m.title || 'مساعد ذكي')}</strong><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="badge" style="border-color:#37d39b;color:#9df0cd">مساعد ذكي (AI)</span><span class="badge"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${presenceColor(m.presence)}"></i> ${esc(DB.presenceOf(m.presence).label)}</span></div><span class="sub">${esc(m.title || '')} · مساعد ذكي بيشتغل جوه المكتب</span></div></div>
       <div class="section"><h4>بيساعد إزاي</h4><p class="note">${esc(m.aiNote || 'مساعد ذكي جوه المكتب: بيسجل وينظم شغل القسم، وبيقرأ المهام والتسليمات اللي بتتسجل هنا. ملوش أي وصول لواتساب أو إيميل أو أي حاجة برة التطبيق، ومش بينفذ أي حاجة لوحده — التنفيذ الفعلي بيتم برة التطبيق وبيتسجل هنا.')}</p></div>
       <div class="section"><h4>الشغل اللي بيمسكه</h4><div class="kv">${(m.responsibilities || []).map((r) => `<div class="kv-row">• ${esc(r)}</div>`).join('') || '<p class="empty">مفيش مسؤوليات مسجلة</p>'}</div></div>
       <div class="section"><h4>مهام قسمه المفتوحة (${deptTasks.length})</h4><div class="task-list">${deptTasks.length ? deptTasks.slice(0, 8).map(taskCard).join('') : '<p class="empty">مفيش مهام مفتوحة في القسم</p>'}</div>${deptTasks.length > 8 ? `<p class="note">وباقي ${deptTasks.length - 8} مهمة في لوحة القسم.</p>` : ''}</div>
@@ -383,7 +383,7 @@ function openDepartment(deptId) {
   if (!dept) return;
   const people = S.members.filter((m) => m.departmentId === deptId);
   const tasks = visibleTasks().filter((t) => t.departmentId === deptId);
-  openDrawer(dept.name, `قسم · ${people.length} شخص · ${tasks.filter((t) => t.status !== 'done').length} مهمة مفتوحة`, `
+  openDrawer(dept.name, `قسم · ${people.length} موظف · ${tasks.filter((t) => t.status !== 'done').length} مهمة مفتوحة`, `
     <div class="section"><h4>الفريق</h4><div class="people-row">${people.map((p) => `<button type="button" class="person-chip" data-member="${p.id}"><span class="av" style="background:${p.color || '#4a86d8'}">${esc((p.name || '؟')[0])}</span><span>${esc(p.name)}</span><span class="pres" style="background:${presenceColor(p.presence)}"></span></button>`).join('') || '<p class="empty">مفيش أعضاء في القسم — دور شاغر</p>'}</div></div>
     ${DB.STATUSES.map((st) => { const list = tasks.filter((t) => t.status === st.id); return list.length ? `<div class="section"><h4 style="color:${st.color}">${esc(st.label)} (${list.length})</h4><div class="task-list">${list.map((t) => taskCard(t)).join('')}</div></div>` : ''; }).join('')}
     ${tasks.length ? '' : '<p class="empty">مفيش مهام على القسم ده</p>'}
@@ -434,7 +434,7 @@ function openHandoff(taskId) {
   const t = S.tasks.find((x) => x.id === taskId);
   if (!t) return;
   const from = memberById(t.ownerId);
-  const options = S.members.filter((m) => m.id !== t.ownerId).map((m) => `<option value="${m.id}">${esc(m.name)} — ${esc((deptById(m.departmentId) || {}).name || '')}</option>`).join('');
+  const options = S.members.filter((m) => m.id !== t.ownerId).map((m) => `<option value="${m.id}">${esc(m.name)}${isAI(m) && m.title ? ' — ' + esc(m.title) : ''} — ${esc((deptById(m.departmentId) || {}).name || '')}</option>`).join('');
   openDrawer('تسليم مهمة', t.title, `
     <p class="note">التسليم بيسجل: مين سلّم، إيه اللي اتسلّم، ومين صاحب الخطوة الجاية.</p>
     <div class="field"><label>مين سلّمها</label><input value="${esc(from ? from.name : ME.name)}" readonly></div>
@@ -465,7 +465,7 @@ function openTaskEditor(taskId, preset = {}) {
   const t = isNew ? { id: DB.uid('t'), title: '', project: (S.projects[0] || {}).name || '', departmentId: preset.departmentId || (S.departments[0] || {}).id, ownerId: preset.ownerId || ME.id, due: todayISO(), status: 'new', priority: 'متوسطة', output: '', needsOwner: false } : S.tasks.find((x) => x.id === taskId);
   if (!t) return;
   const canEdit = isOwner() || t.ownerId === ME.id;
-  const memberOptions = S.members.map((m) => `<option value="${m.id}" ${m.id === t.ownerId ? 'selected' : ''}>${esc(m.name)}</option>`).join('') + (t.ownerId ? '' : '<option value="">من غير مسؤول</option>');
+  const memberOptions = S.members.map((m) => `<option value="${m.id}" ${m.id === t.ownerId ? 'selected' : ''}>${esc(m.name)}${isAI(m) && m.title ? ' — ' + esc(m.title) : ''}</option>`).join('') + (t.ownerId ? '' : '<option value="">من غير مسؤول</option>');
   const projectOptions = S.projects.map((p) => `<option ${p.name === t.project ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
   openDrawer(isNew ? 'مهمة جديدة' : 'تفاصيل المهمة', isNew ? 'إسناد شغل لفريق الوعد' : (t.project || ''), `
     <div class="field"><label>عنوان المهمة</label><input id="fTitle" value="${esc(t.title)}" ${canEdit ? '' : 'readonly'}></div>
@@ -624,22 +624,25 @@ function openLeadForm(id) {
 // ---------------- الإعدادات ----------------
 function openSettings() {
   if (!isOwner()) return openDrawer('الإعدادات', 'للمالك بس', '<p class="note">إدارة الفريق والأقسام والمشاريع والصلاحيات متاحة للمالك.</p>');
-  const people = humans().map((m) => {
+  const staff = S.members.slice().sort((a, b) => (isAI(a) ? 1 : 0) - (isAI(b) ? 1 : 0)).map((m) => {
     const d = deptById(m.departmentId);
-    return `<div class="list-row"><span style="width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:${m.color || '#4a86d8'};color:#08150f;font-weight:700">${esc((m.name || '؟')[0])}</span><div class="grow"><div>${esc(m.name)} ${m.isOwner ? '· المالك' : ''}</div><div class="sub">${esc(m.email || '')} · ${esc(d ? d.name : 'بدون قسم')}</div></div><div class="row-actions">${m.isOwner ? '' : `<button type="button" class="btn tiny" data-edit-member="${m.id}">تعديل</button><button type="button" class="btn tiny danger" data-del-member="${m.id}">مسح</button>`}</div></div>`;
+    const aiBadge = isAI(m) ? ' <i class="ai-badge">AI</i>' : '';
+    const sub = isAI(m) ? `${esc(m.title || 'مساعد ذكي')} · ${esc(d ? d.name : 'بدون قسم')} · بيسجل وينظم شغل القسم` : `${esc(m.email || '')} · ${esc(d ? d.name : 'بدون قسم')}`;
+    const actions = isAI(m)
+      ? `<button type="button" class="btn tiny" data-ai-card="${m.id}">الكارت</button><button type="button" class="btn tiny danger" data-del-ai="${m.id}">مسح</button>`
+      : (m.isOwner ? '' : `<button type="button" class="btn tiny" data-edit-member="${m.id}">تعديل</button><button type="button" class="btn tiny danger" data-del-member="${m.id}">مسح</button>`);
+    return `<div class="list-row"><span style="width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:${m.color || '#4a86d8'};color:#08150f;font-weight:700">${esc((m.name || '؟')[0])}</span><div class="grow"><div>${esc(m.name)}${isAI(m) && m.title ? ' — ' + esc(m.title) : ''}${aiBadge} ${m.isOwner ? '· المالك' : ''}</div><div class="sub">${sub}</div></div><div class="row-actions">${actions}</div></div>`;
   }).join('');
   const invites = S.invites.map((i) => `<div class="list-row"><div class="grow"><div>${esc(i.email)}</div><div class="sub">دعوة · ${esc(i.name || 'بدون اسم')} · ${esc((deptById(i.departmentId) || {}).name || '')}</div></div><div class="row-actions"><button type="button" class="btn tiny" data-copy-invite="${esc(i.email)}">انسخ اللينك</button><button type="button" class="btn tiny danger" data-del-invite="${esc(i.email)}">مسح</button></div></div>`).join('');
-  const depts = S.departments.map((d) => `<div class="list-row"><span class="dot" style="width:12px;height:12px;border-radius:50%;background:${d.color}"></span><div class="grow"><div>${esc(d.name)}</div><div class="sub">${S.members.filter((m) => m.departmentId === d.id).length} شخص</div></div><div class="row-actions"><button type="button" class="btn tiny" data-edit-dept="${d.id}">تعديل</button></div></div>`).join('');
+  const depts = S.departments.map((d) => `<div class="list-row"><span class="dot" style="width:12px;height:12px;border-radius:50%;background:${d.color}"></span><div class="grow"><div>${esc(d.name)}</div><div class="sub">${S.members.filter((m) => m.departmentId === d.id).length} موظف</div></div><div class="row-actions"><button type="button" class="btn tiny" data-edit-dept="${d.id}">تعديل</button></div></div>`).join('');
   const projects = S.projects.map((p) => `<div class="list-row"><div class="grow"><div>${esc(p.name)}</div><div class="sub">${esc(p.status || '')} · ${S.tasks.filter((t) => t.project === p.name && t.status !== 'done').length} مهمة مفتوحة</div></div><div class="row-actions"><button type="button" class="btn tiny" data-edit-project="${p.id}">تعديل</button></div></div>`).join('');
   const integrations = [['Firebase Auth', 'مفعّل — تسجيل دخول حقيقي بإيميل وباسورد'], ['Firestore', 'مفعّل — البيانات والقواعد في السحابة'], ['واتساب', 'غير متصل — مفيش رسائل بتتبعت'], ['Google Calendar', 'غير متصل'], ['GitHub', 'غير متصل — مفيش نشر من التطبيق']]
     .map(([n, s]) => `<div class="integration"><span class="badge ${s.includes('مفعّل') ? 'emp' : 'off'}">${s.includes('مفعّل') ? 'مفعّل' : 'غير متصل'}</span><div class="grow"><div>${esc(n)}</div><div class="sub">${esc(s)}</div></div><button type="button" class="btn tiny" disabled>${s.includes('مفعّل') ? 'شغال' : 'ربط'}</button></div>`).join('');
 
   openDrawer('الإعدادات', 'الفريق · الدعوات · الأقسام · المشاريع · التوزيع · الصلاحيات', `
-    <div class="section"><h4>الفريق البشري (${humans().length})</h4><div class="task-list">${people || '<p class="empty">مفيش حد غيرك لسه</p>'}</div></div>
-    <div class="section"><h4>المساعدين الأذكياء (${ais().length})</h4>
-      <div class="task-list">${ais().map((m) => `<div class="list-row"><span class="dot" style="width:12px;height:12px;border-radius:50%;background:${m.color || '#37d39b'}"></span><div class="grow"><div>${esc(m.name)}</div><div class="sub">${esc((deptById(m.departmentId) || {}).name || '')} · بيسجل وينظم شغل القسم — مش بينفذ برة التطبيق</div></div><div class="row-actions"><button type="button" class="btn tiny" data-ai-card="${m.id}">الكارت</button><button type="button" class="btn tiny danger" data-del-ai="${m.id}">مسح</button></div></div>`).join('') || '<p class="empty">مفيش مساعدين</p>'}</div>
+    <div class="section"><h4>الفريق (${S.members.length} موظف)</h4><div class="task-list">${staff || '<p class="empty">مفيش موظفين لسه</p>'}</div>
       <div class="form-actions"><button type="button" class="btn danger" id="removeAllAI">وقف وامسح كل المساعدين</button></div>
-      <p class="note">المساعدين دول أعضاء افتراضيين جوه المكتب: بيسجلوا وينظموا الشغل، وملهمش أي وصول لواتساب أو إيميل أو أي حاجة برة التطبيق. مش موظفين، ومش بيتحسبوا في الفريق البشري، ومش بياخدوا دعوات.</p>
+      <p class="note">المساعدين دول موظفين في الهيكل ببادج AI: مساعد ذكي بيشتغل جوه المكتب — بيسجل وينظم شغل قسمه، وملوش أي وصول لواتساب أو إيميل أو أي حاجة برة التطبيق، ومش بينفذ حاجة لوحده.</p>
     </div>
     <div class="section"><h4>دعوات مفتوحة (${S.invites.length})</h4>
       <div class="task-list">${invites || '<p class="empty">مفيش دعوات</p>'}</div>
