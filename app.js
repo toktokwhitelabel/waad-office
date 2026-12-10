@@ -1,6 +1,7 @@
 // app.js — شركة الوعد (Firebase Auth + Firestore)
 import * as DB from './data.js?v=20261210k';
 import * as WF from './workfeed.js?v=20261210k';
+import * as Q from './quote.js?v=20261211a';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -248,6 +249,7 @@ function renderSidebar() {
       <button type="button" class="nav-item" data-open="projects"><span class="dot" style="background:#8a7cf6"></span><span>المشاريع</span><span class="count">${S.projects.length}</span></button>
       ${canSeeLeads() ? `<button type="button" class="nav-item" data-open="leads"><span class="dot" style="background:#d9834a"></span><span>العملاء المحتملون</span><span class="count">${S.leads.length}</span></button>` : ''}
       ${canSeeLeads() ? `<button type="button" class="nav-item" data-open="docs"><span class="dot" style="background:#c9a227"></span><span>العروض والفواتير</span><span class="count">${(S.quotes || []).length + (S.invoices || []).length}</span></button>` : ''}
+      ${canSeeLeads() ? `<button type="button" class="nav-item nav-cta" data-open="newquote"><span class="dot" style="background:#00AEEF"></span><span>اعمل عرض سعر</span><span class="count">PDF</span></button>` : ''}
       <button type="button" class="nav-item" data-open="plan"><span class="dot" style="background:#3fae86"></span><span>خطة النهاردة</span><span class="count">${currentPlan() ? currentPlan().items.length + ' بند' : 'ابدأ اليوم'}</span></button>
       <button type="button" class="nav-item" data-open="metrics"><span class="dot" style="background:#c9a227"></span><span>أرقام الشركة</span><span class="count">${metricsSnapshot().income.total > 0 ? money(metricsSnapshot().income.total) : 'محتاج بيانات'}</span></button>
       <button type="button" class="nav-item" data-open="eod"><span class="dot" style="background:#e2604a"></span><span>تقرير نهاية اليوم</span><span class="count">${(S.meta && S.meta.dayPlan) ? 'جاهز' : '—'}</span></button>
@@ -273,6 +275,7 @@ function renderSidebar() {
   $$('[data-open]', $('#sidebar')).forEach((b) => b.addEventListener('click', () => {
     const w = b.dataset.open;
     if (w === 'today') openToday();
+    if (w === 'newquote') openQuoteStudio();
     if (w === 'plan') openDayPlan();
     if (w === 'metrics') openMetrics();
     if (w === 'eod') openEodReport();
@@ -732,7 +735,7 @@ function openLeadForm(id) {
 // ---------------- عروض الأسعار والفواتير ----------------
 const WAAD = { name: 'شركة الوعد', sub: 'إدارة الشركة', wallet: '01287218082', address: 'الشرقية، مصر', email: 'info@waadtech.com', site: 'waadtech.com', ownerTitle: 'المؤسس', lockup: 'assets/waad-lockup-light.svg' };
 const money = (v) => (Number(v) || 0).toLocaleString('ar-EG') + ' جنيه';
-const docTotal = (d) => (d.items || []).reduce((a, it) => a + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
+const docTotal = (d) => (d && d.total != null && !isNaN(Number(d.total)) ? Number(d.total) : (d.items || []).reduce((a, it) => a + (Number(it.price) || 0) * (Number(it.qty) || 1), 0));
 function invoiceState(inv) {
   if (inv.status === 'مدفوعة') return { key: 'paid', label: 'مدفوعة' };
   if (inv.status === 'متأخرة') return { key: 'late', label: 'متأخرة' };
@@ -789,7 +792,7 @@ function openDocs() {
     <div class="meta"><span class="chip">${esc(money(docTotal(i)))}</span><span class="chip">استحقاق: ${esc(fmtDate(i.dueDate))}</span><span class="chip ${invoiceState(i).key === 'late' ? 'due-late' : invoiceState(i).key === 'due' ? 'due-today' : ''}">${esc(invoiceState(i).label)}</span></div>
     <div class="task-actions"><button type="button" class="btn tiny" data-open-invoice="${i.id}">فتح</button></div></div>`).join('');
   openDrawer('العروض والفواتير', `${(S.quotes || []).length} عرض · ${invs.length} فاتورة · ${(S.contracts || []).length} اتفاقية`, `
-    <div class="form-actions"><button type="button" class="btn gold" id="quickInv">فاتورة / دفعة سريعة</button></div>
+    <div class="form-actions"><button type="button" class="btn gold" id="newQuoteDoc">اعمل عرض سعر</button><button type="button" class="btn" id="quickInv">فاتورة / دفعة سريعة</button></div>
     <div class="section"><h4>الملخص المالي</h4><div class="kv">
       <div class="kv-row">مستحقة: <strong>${esc(money(sum('due')))}</strong></div>
       <div class="kv-row">مدفوعة: <strong>${esc(money(sum('paid')))}</strong></div>
@@ -808,6 +811,8 @@ function openDocs() {
       $$('[data-new-doc]', root).forEach((b) => b.addEventListener('click', () => openContractForm(null, null, b.dataset.newDoc)));
       const qi = $('#quickInv', root);
       if (qi) qi.addEventListener('click', () => openQuickInvoice());
+      const nq = $('#newQuoteDoc', root);
+      if (nq) nq.addEventListener('click', () => openQuoteStudio());
     },
   });
 }
@@ -839,7 +844,10 @@ function openQuoteForm(id, leadId) {
       });
       $('#qSave', root).addEventListener('click', () => {
         const items = $$('[data-item-desc]', root).map((inp, i) => ({ desc: inp.value.trim(), qty: Number(($(`[data-item-qty="${i}"]`, root) || {}).value) || 1, price: Number(($(`[data-item-price="${i}"]`, root) || {}).value) || 0 })).filter((it) => it.desc || it.price);
-        Object.assign(q, { clientName: $('#qClient', root).value.trim(), company: $('#qCompany', root).value.trim(), service: $('#qService', root).value.trim(), items: items.length ? items : [{ desc: '', qty: 1, price: 0 }], deliveryDays: $('#qDelivery', root).value.trim(), terms: $('#qTerms', root).value.trim(), notes: $('#qNotes', root).value.trim(), wallet: WAAD.wallet });
+        const finalItems = items.length ? items : [{ desc: '', qty: 1, price: 0 }];
+        const sub = finalItems.reduce((a, it) => a + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
+        const disc = q.discount && q.discount.value ? (q.discount.type === 'percent' ? Math.min(sub, sub * Number(q.discount.value) / 100) : Math.min(sub, Number(q.discount.value))) : 0;
+        Object.assign(q, { clientName: $('#qClient', root).value.trim(), company: $('#qCompany', root).value.trim(), service: $('#qService', root).value.trim(), items: finalItems, subtotal: sub, total: Math.round((sub - disc) * 100) / 100, deliveryDays: $('#qDelivery', root).value.trim(), terms: $('#qTerms', root).value.trim(), notes: $('#qNotes', root).value.trim(), wallet: WAAD.wallet });
         if (!q.clientName) return toast('اكتب اسم العميل');
         if (!S.quotes.some((x) => x.id === q.id)) S.quotes.push(q);
         persist(); renderAll(); toast('اتحفظ العرض ' + q.number); openQuoteView(q.id);
@@ -847,23 +855,71 @@ function openQuoteForm(id, leadId) {
     },
   });
 }
+function openQuoteStudio(draft) {
+  if (!canSeeLeads()) return toast('العروض والفواتير للمالك وقسم المبيعات');
+  Q.openStudio({
+    draft: draft || null,
+    quotes: S.quotes || [],
+    invoices: S.invoices || [],
+    toast,
+    onSave: async (doc) => {
+      const list = doc.kind === 'invoice' ? S.invoices : S.quotes;
+      const i = list.findIndex((x) => x.id === doc.id);
+      if (i >= 0) list[i] = Object.assign({}, list[i], doc);
+      else list.push(doc);
+      persist();
+      renderAll();
+      return doc;
+    },
+    onConvert: (q) => {
+      const inv = {
+        id: DB.uid('inv'),
+        kind: 'invoice',
+        number: nextDocNumber(S.invoices, 'INV'),
+        quoteId: q.id,
+        leadId: q.leadId || '',
+        clientName: q.clientName,
+        company: q.company || '',
+        clientPhone: q.clientPhone || '',
+        subject: q.subject || '',
+        items: clone(q.items || []),
+        discount: clone(q.discount || { type: 'amount', value: 0 }),
+        subtotal: q.subtotal,
+        total: q.total,
+        date: todayISO(),
+        dueDate: Q.addDays(todayISO(), 14),
+        status: 'مستحقة',
+        notes: q.notes || '',
+        payMethod: q.payMethod || `تحويل على محفظة ${WAAD.wallet} (فودافون كاش / إنستاباي)`,
+        signedBy: q.signedBy || 'فارس محمد — المؤسس',
+      };
+      S.invoices.push(inv);
+      const lead = S.leads.find((l) => l.id === q.leadId);
+      if (lead) lead.stage = 'اتفقنا';
+      persist();
+      renderAll();
+      return inv;
+    },
+  });
+}
+
 function openQuoteView(id) {
   const q = (S.quotes || []).find((x) => x.id === id);
   if (!q) return openDocs();
   const inv = invoiceOfQuote(q.id);
   openDrawer('عرض سعر ' + q.number, `${q.clientName} · ${money(docTotal(q))}`, `
-    ${docPrintHTML(q, 'quote')}
+    ${Q.docHTML(q)}
     <div class="form-actions">
-      <button type="button" class="btn gold" id="qPrint">طباعة / PDF</button>
-      <button type="button" class="btn" id="qPreview">معاينة الطباعة</button>
+      <button type="button" class="btn gold" id="qPdf">تحميل PDF</button>
+      <button type="button" class="btn" id="qPrint">طباعة</button>
       ${inv ? `<button type="button" class="btn" data-open-invoice="${inv.id}">افتح الفاتورة ${esc(inv.number)}</button>` : `<button type="button" class="btn" id="qToInvoice">العميل وافق — حوّله لفاتورة</button>`}
       <button type="button" class="btn tiny" id="qEdit">تعديل العرض</button>
       <button type="button" class="btn ghost" id="qBack">رجوع</button>
     </div>
   `, { wide: true,
     after(root) {
-      $('#qPrint', root).addEventListener('click', () => window.print());
-      $('#qPreview', root).addEventListener('click', () => previewDoc(root));
+      $('#qPrint', root).addEventListener('click', () => Q.printDoc(q));
+      $('#qPdf', root).addEventListener('click', () => Q.downloadPdf(q).then((f) => toast('الـPDF نزل: ' + f)).catch(() => toast('تحميل الـPDF فشل — جرّب تاني')));
       $('#qBack', root).addEventListener('click', openDocs);
       $('#qEdit', root).addEventListener('click', () => openQuoteForm(q.id));
       const openInv = $('[data-open-invoice]', root);
@@ -884,18 +940,18 @@ function openInvoiceView(id) {
   const inv = (S.invoices || []).find((x) => x.id === id);
   if (!inv) return openDocs();
   openDrawer('فاتورة ' + inv.number, `${inv.clientName} · ${invoiceState(inv).label}`, `
-    ${docPrintHTML(inv, 'invoice')}
+    ${Q.docHTML(Object.assign({}, inv, { kind: 'invoice' }))}
     <div class="form-row"><div class="field"><label>الحالة</label><select id="iStatus">${['مستحقة', 'مدفوعة', 'متأخرة'].map((st) => `<option ${st === inv.status ? 'selected' : ''}>${esc(st)}</option>`).join('')}</select></div><div class="field"><label>تاريخ الاستحقاق</label><input id="iDue" type="date" value="${esc(inv.dueDate)}"></div></div>
     <div class="form-actions">
-      <button type="button" class="btn gold" id="iPrint">طباعة / PDF</button>
-      <button type="button" class="btn" id="iPreview">معاينة الطباعة</button>
+      <button type="button" class="btn gold" id="iPdf">تحميل PDF</button>
+      <button type="button" class="btn" id="iPrint">طباعة</button>
       <button type="button" class="btn" id="iSave">احفظ الحالة</button>
       <button type="button" class="btn ghost" id="iBack">رجوع</button>
     </div>
   `, { wide: true,
     after(root) {
-      $('#iPrint', root).addEventListener('click', () => window.print());
-      $('#iPreview', root).addEventListener('click', () => previewDoc(root));
+      $('#iPrint', root).addEventListener('click', () => Q.printDoc(Object.assign({}, inv, { kind: 'invoice' })));
+      $('#iPdf', root).addEventListener('click', () => Q.downloadPdf(inv).then((f) => toast('الـPDF نزل: ' + f)).catch(() => toast('تحميل الـPDF فشل — جرّب تاني')));
       $('#iBack', root).addEventListener('click', openDocs);
       $('#iSave', root).addEventListener('click', () => { inv.status = $('#iStatus', root).value; inv.dueDate = $('#iDue', root).value; persist(); renderAll(); toast('اتحفظ'); openInvoiceView(inv.id); });
     },
@@ -1409,6 +1465,7 @@ function openMetrics() {
         <div class="kv-row">دخل الشهر وعدد العملاء: <strong>محسوبين من الفواتير والعروض والاتفاقيات والعملاء المسجلين في المكتب</strong> — أي فاتورة مدفوعة الشهر ده بتدخل تلقائي.</div>
         <div class="kv-row">الاشتراكات النشطة وأول عيادة: <strong>مفيش مصدر آلي ليهم لحد دلوقتي</strong>، فبيتسجلوا من الإعدادات (والتطبيق بيعرضهم زي ما هما، من غير تخمين).</div>
         <div class="kv-row">أرقام مبيعات المتجر (Easy Orders) مش في المكتب — لو عايزها في الإجمالي، اكتبها في «دخل مسجل يدويًا» مع ملاحظة المصدر.</div>
+        <div class="kv-row">عروض أسعار مفتوحة: <strong>${(S.quotes || []).filter((q) => !q.demo).length} عرض · ${money((S.quotes || []).filter((q) => !q.demo).reduce((a, q) => a + docTotal(q), 0))}</strong> — بتتحوّل لدخل أول ما تتحول لفاتورة مدفوعة.</div>
         <div class="kv-row">آخر تحديث للأرقام المسجلة يدويًا: <strong>${esc(m.updatedAt ? fmtDateTime(m.updatedAt) : 'مفيش')}</strong></div>
       </div>
       ${isOwner() ? '<div class="form-actions"><button type="button" class="btn gold" id="editMetrics">حدّث الأرقام</button></div>' : ''}
@@ -2064,7 +2121,7 @@ function renderHomeBrief() {
         <h2>النهاردة</h2>
         <p>${esc(fmtDate(todayISO()))} · ${plan ? `خطة اليوم فيها ${plan.items.length} بند` : 'خطة اليوم لسه ما اتعملتش'}</p>
       </div>
-      <button type="button" class="btn gold" data-go="${plan ? 'plan' : 'start'}">${plan ? 'افتح خطة النهاردة' : 'ابدأ اليوم'}</button>
+      <div class="hb-actions"><button type="button" class="btn gold" data-go="${plan ? 'plan' : 'start'}">${plan ? 'افتح خطة النهاردة' : 'ابدأ اليوم'}</button>${canSeeLeads() ? '<button type="button" class="btn" data-go="newquote">اعمل عرض سعر</button>' : ''}</div>
     </div>
     <div class="hb-stats">${stats}</div>
     <div class="hb-list">${rows}</div>
@@ -2086,6 +2143,7 @@ function wireHomeBrief() {
     if (go === 'leads') return openLeads();
     if (go === 'plan') return openDayPlan();
     if (go === 'start') return openStartDayIntro();
+    if (go === 'newquote') return openQuoteStudio();
   });
 }
 
