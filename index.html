@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b2b22">
+<title>المكتب الافتراضي 3D — شركة الوعد</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230b2b22'/><text x='32' y='45' font-size='38' text-anchor='middle' fill='%23c9a227' font-family='system-ui'>و</text></svg>">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">و</div>
+    <div class="brand-text">
+      <div class="brand-name">شركة الوعد</div>
+      <div class="brand-sub">المكتب الافتراضي 3D</div>
+    </div>
+  </div>
+
+  <div class="topbar-actions">
+    <div class="seg" id="viewToggle" role="group" aria-label="طريقة العرض">
+      <button type="button" data-view="3d" class="active">3D</button>
+      <button type="button" data-view="2d">2D</button>
+    </div>
+    <label class="user-switch">
+      <span>داخل كـ</span>
+      <select id="userSelect"></select>
+    </label>
+    <button type="button" class="btn gold" id="btnToday">النهاردة</button>
+  </div>
+</header>
+
+<div class="demo-banner" id="demoBanner" hidden>
+  <span id="demoBannerText"></span>
+  <button type="button" class="btn tiny" id="btnClearDemo">امسح البيانات التجريبية</button>
+</div>
+
+<main class="layout">
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <section class="stage">
+    <div class="stage-head">
+      <h1 id="stageTitle">المكتب</h1>
+      <p id="stageHint">اسحب للدوران · عجلة الماوس للتقريب · اضغط على أفاتار يفتح كارت الشخص</p>
+    </div>
+
+    <div class="view3d" id="view3d">
+      <canvas id="officeCanvas"></canvas>
+      <div class="webgl-fallback" id="webglFallback" hidden>
+        <p id="webglFallbackText">النسخة 3D مش متاحة على الجهاز ده. بنعرض لك لوحة 2D بنفس الوظائف.</p>
+        <button type="button" class="btn gold" id="btnSwitch2d">افتح لوحة 2D</button>
+      </div>
+      <div class="layout-mode-hint" id="layoutHint" hidden>
+        <span>وضع تعديل التوزيع: اسحب أي قسم في المكتب لتغيير مكانه</span>
+        <button type="button" class="btn tiny" id="btnLayoutDone">خلصت</button>
+      </div>
+      <div class="legend" id="legend"></div>
+    </div>
+
+    <div class="view2d hidden" id="view2d">
+      <div class="plan" id="plan"></div>
+      <p class="plan-note">لوحة 2D بنفس الوظائف: اضغط على أي شخص لعرض كارت، وعلى أي قسم لعرض شغله.</p>
+    </div>
+  </section>
+</main>
+
+<div class="drawer-scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-live="polite"></aside>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
