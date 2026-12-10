@@ -40,7 +40,8 @@ export const PRESENCE = [
   { id: 'away', label: 'بعيد', color: '#8a94a6' },
   { id: 'offline', label: 'غير متصل', color: '#5b6b63' },
 ];
-export const LEAD_STAGES = ['جديد', 'تواصل أولي', 'عرض سعر', 'تفاوض', 'اتقفل - مكسب', 'اتقفل - خسارة'];
+export const LEAD_STAGES = ['جديد', 'اتكلمنا', 'عرض اتبعت', 'تفاوض', 'اتفقنا', 'خسرناه'];
+export const LEAD_SOURCES = ['فيسبوك', 'واتساب', 'مستقل', 'ترشيح', 'تاني'];
 export const KIND_LABEL = { employee: 'موظف', demo: 'أفاتار تجريبي', ai: 'مساعد ذكي (AI)' };
 export const PROJECT_STATUS = ['قيد التطوير', 'شغال', 'بانتظار العميل', 'متوقف'];
 
