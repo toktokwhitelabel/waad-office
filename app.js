@@ -688,7 +688,7 @@ function openLeadForm(id) {
 }
 
 // ---------------- عروض الأسعار والفواتير ----------------
-const WAAD = { name: 'شركة الوعد', sub: 'إدارة الشركة', wallet: '01287218082' };
+const WAAD = { name: 'شركة الوعد', sub: 'إدارة الشركة', wallet: '01287218082', address: '' };
 const money = (v) => (Number(v) || 0).toLocaleString('ar-EG') + ' جنيه';
 const docTotal = (d) => (d.items || []).reduce((a, it) => a + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
 function invoiceState(inv) {
@@ -699,10 +699,14 @@ function invoiceState(inv) {
 }
 function docPrintHTML(d, kind) {
   const isQuote = kind === 'quote';
+  const today = fmtDate(todayISO());
   const rows = (d.items || []).map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.desc)}</td><td>${esc(it.qty || 1)}</td><td>${esc(money(it.price))}</td><td>${esc(money((Number(it.price) || 0) * (Number(it.qty) || 1)))}</td></tr>`).join('');
   return `<div class="doc-print">
-    <div class="doc-head"><div><div class="doc-brand">${esc(WAAD.name)}</div><div class="doc-brand-sub">${esc(WAAD.sub)}</div></div>
-      <div class="doc-num"><div class="doc-kind">${isQuote ? 'عرض سعر' : 'فاتورة'}</div><div class="doc-no">${esc(d.number)}</div><div class="doc-date">${esc(fmtDate(d.date))}</div></div></div>
+    <div class="doc-head">
+      <div class="doc-brandbox"><span class="doc-logo" role="img" aria-label="شعار شركة الوعد"></span>
+        <div><div class="doc-brand">${esc(WAAD.name)}</div><div class="doc-brand-sub">${esc(WAAD.sub)}${WAAD.address ? ' · ' + esc(WAAD.address) : ''}</div></div></div>
+      <div class="doc-num"><div class="doc-kind">${isQuote ? 'عرض سعر' : 'فاتورة'}</div><div class="doc-no">${esc(d.number)}</div><div class="doc-date">${today}</div></div>
+    </div>
     <div class="doc-parties">
       <div><div class="doc-label">العميل</div><div>${esc(d.clientName || '—')}</div><div class="doc-muted">${esc(d.company || '')}</div></div>
       <div><div class="doc-label">الخدمة</div><div>${esc(d.service || '—')}</div></div>
@@ -715,8 +719,22 @@ function docPrintHTML(d, kind) {
       <div><span class="doc-label">التحويل على المحفظة:</span> <strong>${esc(WAAD.wallet)}</strong> (فودافون كاش / إنستاباي)</div>
       ${d.notes ? `<div><span class="doc-label">ملاحظات:</span> ${esc(d.notes)}</div>` : ''}
     </div>
-    <div class="doc-foot">${esc(WAAD.name)} — ${esc(WAAD.sub)} · محفظة التحصيل: ${esc(WAAD.wallet)}</div>
+    <div class="doc-signs">
+      <div class="doc-sign"><div class="doc-label">موظف الحسابات</div><div class="sign-line"></div><div class="sign-name">نور — محاسب</div><div class="sign-date">التاريخ: ${today}</div></div>
+      <div class="doc-sign"><div class="doc-label">مدير الشركة</div><div class="sign-line"></div><div class="sign-name">فارس محمد — مدير الشركة</div><div class="sign-date">التاريخ: ${today}</div></div>
+    </div>
+    <div class="doc-foot">${esc(WAAD.name)} — ${esc(WAAD.sub)} · محفظة التحصيل: ${esc(WAAD.wallet)} · مستند رقم ${esc(d.number)}</div>
   </div>`;
+}
+function previewDoc(root) {
+  const doc = root.querySelector('.doc-print');
+  if (!doc) return;
+  const w = document.createElement('div');
+  w.className = 'print-preview';
+  w.innerHTML = `<div class="pp-bar"><button type="button" class="btn gold" id="ppPrint">اطبع / PDF</button><button type="button" class="btn ghost" id="ppClose">رجوع</button></div><div class="pp-sheet">${doc.outerHTML}</div>`;
+  document.body.appendChild(w);
+  w.querySelector('#ppClose').addEventListener('click', () => w.remove());
+  w.querySelector('#ppPrint').addEventListener('click', () => window.print());
 }
 function openDocs() {
   if (!canSeeLeads()) return openDrawer('العروض والفواتير', 'مش مسموح', '<p class="note">الصفحة دي للمالك وقسم المبيعات بس.</p>');
@@ -787,6 +805,7 @@ function openQuoteView(id) {
     ${docPrintHTML(q, 'quote')}
     <div class="form-actions">
       <button type="button" class="btn gold" id="qPrint">طباعة / PDF</button>
+      <button type="button" class="btn" id="qPreview">معاينة الطباعة</button>
       ${inv ? `<button type="button" class="btn" data-open-invoice="${inv.id}">افتح الفاتورة ${esc(inv.number)}</button>` : `<button type="button" class="btn" id="qToInvoice">العميل وافق — حوّله لفاتورة</button>`}
       <button type="button" class="btn tiny" id="qEdit">تعديل العرض</button>
       <button type="button" class="btn ghost" id="qBack">رجوع</button>
@@ -794,6 +813,7 @@ function openQuoteView(id) {
   `, { wide: true,
     after(root) {
       $('#qPrint', root).addEventListener('click', () => window.print());
+      $('#qPreview', root).addEventListener('click', () => previewDoc(root));
       $('#qBack', root).addEventListener('click', openDocs);
       $('#qEdit', root).addEventListener('click', () => openQuoteForm(q.id));
       const openInv = $('[data-open-invoice]', root);
@@ -818,12 +838,14 @@ function openInvoiceView(id) {
     <div class="form-row"><div class="field"><label>الحالة</label><select id="iStatus">${['مستحقة', 'مدفوعة', 'متأخرة'].map((st) => `<option ${st === inv.status ? 'selected' : ''}>${esc(st)}</option>`).join('')}</select></div><div class="field"><label>تاريخ الاستحقاق</label><input id="iDue" type="date" value="${esc(inv.dueDate)}"></div></div>
     <div class="form-actions">
       <button type="button" class="btn gold" id="iPrint">طباعة / PDF</button>
+      <button type="button" class="btn" id="iPreview">معاينة الطباعة</button>
       <button type="button" class="btn" id="iSave">احفظ الحالة</button>
       <button type="button" class="btn ghost" id="iBack">رجوع</button>
     </div>
   `, { wide: true,
     after(root) {
       $('#iPrint', root).addEventListener('click', () => window.print());
+      $('#iPreview', root).addEventListener('click', () => previewDoc(root));
       $('#iBack', root).addEventListener('click', openDocs);
       $('#iSave', root).addEventListener('click', () => { inv.status = $('#iStatus', root).value; inv.dueDate = $('#iDue', root).value; persist(); renderAll(); toast('اتحفظ'); openInvoiceView(inv.id); });
     },
