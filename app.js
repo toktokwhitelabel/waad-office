@@ -2216,4 +2216,6 @@ function boot() {
   bootAuth();
 }
 
+window.OFFICE = { get state() { return S; }, persist, renderAll, toast };
+
 boot();
