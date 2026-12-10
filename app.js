@@ -1,5 +1,5 @@
 // app.js — شركة الوعد (Firebase Auth + Firestore)
-import * as DB from './data.js?v=20261210h';
+import * as DB from './data.js?v=20261210i';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -757,12 +757,15 @@ function openDocs() {
     </div></div>
     <div class="section"><h4>عروض الأسعار (${(S.quotes || []).length})</h4><div class="task-list">${quoteRows || '<p class="empty">مفيش عروض لسه — اعمل عرض من كارت العميل</p>'}</div></div>
     <div class="section"><h4>الفواتير (${invs.length})</h4><div class="task-list">${invRows || '<p class="empty">مفيش فواتير لسه</p>'}</div></div>
-    <div class="section"><h4>الاتفاقيات (${(S.contracts || []).length})</h4><div class="task-list">${(S.contracts || []).map((c) => `<div class="task"><h5>${esc(c.number)} · ${esc(c.clientName)}${c.demo ? ' <span class="badge demo">تجريبي</span>' : ''}</h5><div class="meta"><span class="chip">${esc(c.project || '—')}</span><span class="chip">${esc(fmtDate(c.date))}</span></div><div class="task-actions"><button type="button" class="btn tiny" data-open-contract="${c.id}">فتح</button></div></div>`).join('') || '<p class="empty">مفيش اتفاقيات لسه — اعمل عقد من كارت العميل</p>'}</div></div>
+    <div class="section"><h4>العقود والورق الرسمي (${(S.contracts || []).length})</h4>
+      <div class="form-actions"><button type="button" class="btn tiny gold" data-new-doc="contract">اتفاقية خدمة جديدة</button><button type="button" class="btn tiny" data-new-doc="nda">NDA</button><button type="button" class="btn tiny" data-new-doc="handover">محضر استلام</button></div>
+      <div class="task-list">${(S.contracts || []).map((c) => `<div class="task"><h5>${esc(c.number)} · ${esc(c.clientName)}${c.demo ? ' <span class="badge demo">تجريبي</span>' : ''}</h5><div class="meta"><span class="chip">${esc((DOC_KINDS[docKindOf(c)] || {}).label || 'اتفاقية')}</span><span class="chip">${esc(c.project || '—')}</span><span class="chip">${esc(fmtDate(c.date))}</span></div><div class="task-actions"><button type="button" class="btn tiny" data-open-contract="${c.id}">فتح</button></div></div>`).join('') || '<p class="empty">مفيش مستندات لسه</p>'}</div></div>
   `, { wide: true,
     after(root) {
       $$('[data-open-quote]', root).forEach((b) => b.addEventListener('click', () => openQuoteView(b.dataset.openQuote)));
       $$('[data-open-invoice]', root).forEach((b) => b.addEventListener('click', () => openInvoiceView(b.dataset.openInvoice)));
       $$('[data-open-contract]', root).forEach((b) => b.addEventListener('click', () => openContractView(b.dataset.openContract)));
+      $$('[data-new-doc]', root).forEach((b) => b.addEventListener('click', () => openContractForm(null, null, b.dataset.newDoc)));
     },
   });
 }
@@ -941,53 +944,77 @@ function openProfileForm() {
   } });
 }
 
-// ---------------- العقود / اتفاقية الخدمة ----------------
-const CONTRACT_SECTIONS = [
-  { key: 'parties', title: '١) أطراف الاتفاقية', hint: 'الطرف الأول: شركة الوعد — المؤسس: فارس محمد — الشرقية، مصر — info@waadtech.com.\nالطرف الثاني: [اسم العميل] — [الشركة] — [العنوان] — [رقم الهوية / السجل التجاري].' },
-  { key: 'scope', title: '٢) نطاق العمل', hint: 'اكتب البنود اللي هتتسلّم بالتفصيل، وأي حاجة خارج النطاق.' },
-  { key: 'duration', title: '٣) المدة والجدول الزمني', hint: 'تاريخ البداية، تاريخ التسليم المتوقع، والمراحل.' },
-  { key: 'price', title: '٤) المقابل المالي والدفعة المقدمة', hint: 'المبلغ الإجمالي: ______ جنيه.\nالدفعة المقدمة: ______ جنيه (نسبة ______%).\nالباقي عند التسليم. التحويل على محفظة 01287218082 (فودافون كاش / إنستاباي).' },
-  { key: 'delivery', title: '٥) التسليم والاستلام', hint: 'شكل التسليم، مدة المراجعة، وإيه اللي يعتبر قبول.' },
-  { key: 'support', title: '٦) الدعم والصيانة', hint: 'مدة الدعم بعد التسليم، وإيه اللي داخل فيه.' },
-  { key: 'ip', title: '٧) الملكية الفكرية', hint: 'الكود والحقوق بتنتقل إمتى، والأصول اللي بتفضل مع الطرف الأول.' },
-  { key: 'confidentiality', title: '٨) السرية', hint: 'إيه اللي يعتبر سري ومدة الالتزام.' },
-  { key: 'termination', title: '٩) الإنهاء', hint: 'شروط الإنهاء، إشعار كام يوم، وتسوية المستحق.' },
-  { key: 'general', title: '١٠) أحكام عامة', hint: 'التعديلات بالكتابة، القانون الواجب التطبيق، وتسوية الخلافات.' },
-];
-function openContractForm(id, leadId) {
+// ---------------- العقود والورق القانوني ----------------
+const DOC_KINDS = {
+  contract: { label: 'اتفاقية خدمة', prefix: 'C', sections: [
+    { key: 'parties', title: '١) أطراف الاتفاقية', hint: 'الطرف الأول: شركة الوعد — المؤسس: فارس محمد — الشرقية، مصر — info@waadtech.com.\nالطرف الثاني: [اسم العميل] — [الشركة] — [العنوان] — [رقم الهوية / السجل التجاري].' },
+    { key: 'scope', title: '٢) نطاق العمل', hint: 'اكتب البنود اللي هتتسلّم بالتفصيل، وأي حاجة خارج النطاق.' },
+    { key: 'duration', title: '٣) المدة والجدول الزمني', hint: 'تاريخ البداية، تاريخ التسليم المتوقع، والمراحل.' },
+    { key: 'price', title: '٤) المقابل المالي والدفعة المقدمة', hint: 'المبلغ الإجمالي: ______ جنيه.\nالدفعة المقدمة: ______ جنيه (نسبة ______%).\nالباقي عند التسليم. التحويل على محفظة 01287218082 (فودافون كاش / إنستاباي).' },
+    { key: 'delivery', title: '٥) التسليم والاستلام', hint: 'شكل التسليم، مدة المراجعة، وإيه اللي يعتبر قبول.' },
+    { key: 'support', title: '٦) الدعم والصيانة', hint: 'مدة الدعم بعد التسليم، وإيه اللي داخل فيه.' },
+    { key: 'ip', title: '٧) الملكية الفكرية', hint: 'الكود والحقوق بتنتقل إمتى، والأصول اللي بتفضل مع الطرف الأول.' },
+    { key: 'confidentiality', title: '٨) السرية', hint: 'إيه اللي يعتبر سري ومدة الالتزام.' },
+    { key: 'termination', title: '٩) الإنهاء', hint: 'شروط الإنهاء، إشعار كام يوم، وتسوية المستحق.' },
+    { key: 'general', title: '١٠) أحكام عامة', hint: 'التعديلات بالكتابة، القانون الواجب التطبيق، وتسوية الخلافات.' },
+  ] },
+  nda: { label: 'اتفاقية عدم إفصاح', prefix: 'NDA', sections: [
+    { key: 'parties', title: '١) أطراف الاتفاقية', hint: 'الطرف الأول: شركة الوعد — فارس محمد — الشرقية، مصر — info@waadtech.com.\nالطرف الثاني: [الاسم] — [الشركة] — [العنوان].' },
+    { key: 'definition', title: '٢) تعريف المعلومات السرية', hint: 'أي معلومات فنية أو تجارية أو مالية بيتبادلها الطرفين، مكتوبة أو شفهية أو إلكترونية.' },
+    { key: 'obligations', title: '٣) التزامات الطرف المستلم', hint: 'استخدام المعلومات لأغراض المشروع بس، ومنع الإفصاح لأي طرف تالت بدون موافقة مكتوبة.' },
+    { key: 'exceptions', title: '٤) الاستثناءات', hint: 'المعلومات العامة، أو اللي الطرف كان عارفها قبل كده، أو اللي القانون بيلزمه بالإفصاح عنها.' },
+    { key: 'term', title: '٥) مدة الالتزام', hint: 'مدة الاتفاقية: ______ (سنة / سنتين) من تاريخ التوقيع.' },
+    { key: 'return', title: '٦) إرجاع أو إتلاف المعلومات', hint: 'بناءً على طلب كتابي، الطرف المستلم بيرجّع أو بيمسح المعلومات.' },
+    { key: 'general', title: '٧) أحكام عامة', hint: 'الاتفاقية بتحل محل أي اتفاقات سابقة، والتعديل بالكتابة.' },
+  ] },
+  handover: { label: 'محضر استلام', prefix: 'H', sections: [
+    { key: 'project', title: '١) بيانات المشروع', hint: 'اسم المشروع، رقم الاتفاقية/العرض، تاريخ التسليم.' },
+    { key: 'delivered', title: '٢) اللي اتسلّم', hint: 'قايمة المخرجات: ملفات، كود، حسابات، تدريب، مستندات.' },
+    { key: 'open', title: '٣) اللي لسه مفتوح', hint: 'أي ملاحظات أو تعديلات مؤجلة متفق عليها.' },
+    { key: 'support', title: '٤) الدعم بعد التسليم', hint: 'مدة الدعم: ______ — وإيه اللي داخل فيه.' },
+    { key: 'acceptance', title: '٥) إقرار الاستلام', hint: 'الطرف الثاني بيقر إن اللي اتسلّم مطابق لنطاق العمل المتفق عليه.' },
+  ] },
+};
+function docKindOf(c) { return DOC_KINDS[c && c.kind] ? c.kind : 'contract'; }
+function sectionsOf(kind) { return DOC_KINDS[kind].sections; }
+function openContractForm(id, leadId, kind) {
   const isNew = !id;
   const lead = S.leads.find((l) => l.id === leadId) || {};
-  const c = isNew
-    ? { id: DB.uid('c'), number: nextDocNumber(S.contracts, 'C'), leadId: leadId || '', clientName: lead.name || '', company: lead.company || '', project: lead.service || '', sections: {}, date: todayISO(), demo: !!lead.demo }
+  const base = isNew
+    ? { id: DB.uid('c'), kind: kind || 'contract', number: nextDocNumber(S.contracts.filter((x) => (x.kind || 'contract') === (kind || 'contract')), DOC_KINDS[kind || 'contract'].prefix), leadId: leadId || '', clientName: lead.name || '', company: lead.company || '', project: lead.service || '', sections: {}, date: todayISO(), demo: !!lead.demo }
     : S.contracts.find((x) => x.id === id);
-  const secs = c.sections || {};
-  openDrawer(isNew ? 'اتفاقية خدمة جديدة' : 'تعديل الاتفاقية', c.number, `
-    <div class="form-row"><div class="field"><label>اسم العميل</label><input id="cClient" value="${esc(c.clientName)}"></div><div class="field"><label>الشركة</label><input id="cCompany" value="${esc(c.company || '')}"></div></div>
-    <div class="field"><label>المشروع / الخدمة</label><input id="cProject" value="${esc(c.project || '')}"></div>
+  if (!base) return openDocs();
+  const k = docKindOf(base);
+  const secs = base.sections || {};
+  openDrawer((isNew ? 'جديد: ' : 'تعديل: ') + DOC_KINDS[k].label, base.number, `
+    <div class="form-row"><div class="field"><label>اسم العميل</label><input id="cClient" value="${esc(base.clientName)}"></div><div class="field"><label>الشركة</label><input id="cCompany" value="${esc(base.company || '')}"></div></div>
+    <div class="field"><label>المشروع / الخدمة</label><input id="cProject" value="${esc(base.project || '')}"></div>
     <p class="note">كل بند فاضي بيتطبع كسطر منقّط تملا فيه بإيدك. مفيش مبالغ أو شروط محطوطة من عندنا.</p>
-    ${CONTRACT_SECTIONS.map((s) => `<div class="field"><label>${esc(s.title)}</label><textarea id="c-${s.key}" rows="3" placeholder="${esc(s.hint)}">${esc(secs[s.key] || '')}</textarea></div>`).join('')}
-    <div class="form-actions"><button type="button" class="btn gold" id="cSave">احفظ وافتح الاتفاقية</button><button type="button" class="btn ghost" id="cBack">رجوع</button></div>
+    ${sectionsOf(k).map((s) => `<div class="field"><label>${esc(s.title)}</label><textarea id="c-${s.key}" rows="3" placeholder="${esc(s.hint)}">${esc(secs[s.key] || '')}</textarea></div>`).join('')}
+    <div class="form-actions"><button type="button" class="btn gold" id="cSave">احفظ وافتح المستند</button><button type="button" class="btn ghost" id="cBack">رجوع</button></div>
   `, { wide: true, after(root) {
     $('#cBack', root).addEventListener('click', openDocs);
     $('#cSave', root).addEventListener('click', () => {
       const sections = {};
-      CONTRACT_SECTIONS.forEach((s) => { sections[s.key] = $('#c-' + s.key, root).value.trim(); });
-      Object.assign(c, { clientName: $('#cClient', root).value.trim(), company: $('#cCompany', root).value.trim(), project: $('#cProject', root).value.trim(), sections });
-      if (!c.clientName) return toast('اكتب اسم العميل');
-      if (!S.contracts.some((x) => x.id === c.id)) S.contracts.push(c);
-      persist(); renderAll(); toast('اتحفظت الاتفاقية ' + c.number); openContractView(c.id);
+      sectionsOf(k).forEach((s) => { sections[s.key] = $('#c-' + s.key, root).value.trim(); });
+      Object.assign(base, { clientName: $('#cClient', root).value.trim(), company: $('#cCompany', root).value.trim(), project: $('#cProject', root).value.trim(), sections, kind: k });
+      if (!base.clientName) return toast('اكتب اسم العميل');
+      if (!S.contracts.some((x) => x.id === base.id)) S.contracts.push(base);
+      persist(); renderAll(); toast('اتحفظ: ' + base.number); openContractView(base.id);
     });
   } });
 }
 function contractPrintHTML(c) {
+  const k = docKindOf(c);
   const secs = c.sections || {};
   const today = fmtDate(todayISO());
-  const body = CONTRACT_SECTIONS.map((s) => `<div class="doc-clause"><div class="doc-clause-h">${esc(s.title)}</div>${secs[s.key] ? `<div class="doc-clause-b">${esc(secs[s.key]).replace(/\n/g, '<br>')}</div>` : '<div class="doc-blank"></div>'}</div>`).join('');
+  const isHandover = k === 'handover';
+  const body = sectionsOf(k).map((s) => `<div class="doc-clause"><div class="doc-clause-h">${esc(s.title)}</div>${secs[s.key] ? `<div class="doc-clause-b">${esc(secs[s.key]).replace(/\n/g, '<br>')}</div>` : '<div class="doc-blank"></div>'}</div>`).join('');
   return `<div class="doc-print">
     <div class="doc-head">
       <div class="doc-brandbox"><img class="doc-lockup" src="${esc(WAAD.lockup)}" alt="شركة الوعد — AL WAAD TECHNOLOGY">
         <div class="doc-brand-sub">${esc(WAAD.address)} · ${esc(WAAD.email)} · ${esc(WAAD.site)}</div></div>
-      <div class="doc-num"><div class="doc-kind">اتفاقية خدمة</div><div class="doc-no">${esc(c.number)}</div><div class="doc-date">${today}</div></div>
+      <div class="doc-num"><div class="doc-kind">${esc(DOC_KINDS[k].label)}</div><div class="doc-no">${esc(c.number)}</div><div class="doc-date">${today}</div></div>
     </div>
     <div class="doc-parties">
       <div><div class="doc-label">العميل</div><div>${esc(c.clientName || '—')}</div><div class="doc-muted">${esc(c.company || '')}</div></div>
@@ -995,8 +1022,8 @@ function contractPrintHTML(c) {
     </div>
     ${body}
     <div class="doc-signs">
-      <div class="doc-sign"><div class="doc-label">الطرف الأول</div><div class="sign-line"></div><div class="sign-name">فارس محمد — ${esc(WAAD.ownerTitle)}</div><div class="sign-date">التاريخ: ${today}</div></div>
-      <div class="doc-sign"><div class="doc-label">الطرف الثاني</div><div class="sign-line"></div><div class="sign-name">${esc(c.clientName || 'الاسم: ____________')}</div><div class="sign-date">التاريخ: ____________</div></div>
+      <div class="doc-sign"><div class="doc-label">${isHandover ? 'مُسلِّم' : 'الطرف الأول'}</div><div class="sign-line"></div><div class="sign-name">فارس محمد — ${esc(WAAD.ownerTitle)}</div><div class="sign-date">التاريخ: ${today}</div></div>
+      <div class="doc-sign"><div class="doc-label">${isHandover ? 'مُستلِم' : 'الطرف الثاني'}</div><div class="sign-line"></div><div class="sign-name">${esc(c.clientName || 'الاسم: ____________')}</div><div class="sign-date">التاريخ: ____________</div></div>
     </div>
     <div class="doc-foot">${esc(WAAD.name)} — ${esc(WAAD.sub)} · ${esc(WAAD.address)} · ${esc(WAAD.email)} · ${esc(WAAD.site)} · محفظة التحصيل: ${esc(WAAD.wallet)} · مستند رقم ${esc(c.number)}</div>
   </div>`;
@@ -1004,12 +1031,13 @@ function contractPrintHTML(c) {
 function openContractView(id) {
   const c = (S.contracts || []).find((x) => x.id === id);
   if (!c) return openDocs();
-  openDrawer('اتفاقية خدمة ' + c.number, `${c.clientName} · ${c.project || ''}`, `
+  const k = docKindOf(c);
+  openDrawer(DOC_KINDS[k].label + ' ' + c.number, `${c.clientName} · ${c.project || ''}`, `
     ${contractPrintHTML(c)}
     <div class="form-actions">
       <button type="button" class="btn gold" id="cPrint">طباعة / PDF</button>
       <button type="button" class="btn" id="cPreview">معاينة الطباعة</button>
-      <button type="button" class="btn tiny" id="cEdit">تعديل الاتفاقية</button>
+      <button type="button" class="btn tiny" id="cEdit">تعديل</button>
       <button type="button" class="btn ghost" id="cBack2">رجوع</button>
     </div>
   `, { wide: true, after(root) {
