@@ -6,8 +6,14 @@
 <meta name="theme-color" content="#0b2b22">
 <title>شركة الوعد</title>
 <meta name="description" content="شركة الوعد — إدارة الشركة">
-<link rel="stylesheet" href="styles.css?v=20261210i">
-<link rel="stylesheet" href="brand.css?v=20261210i">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="شركة الوعد">
+<link rel="stylesheet" href="styles.css?v=20261210k">
+<link rel="stylesheet" href="brand.css?v=20261210k">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230b2b22'/><text x='32' y='45' font-size='38' text-anchor='middle' fill='%23c9a227' font-family='system-ui'>و</text></svg>">
 </head>
 <body>
@@ -36,7 +42,8 @@
     <div class="topbar-actions">
       <div class="seg" id="viewToggle" role="group" aria-label="طريقة العرض"><button type="button" data-view="3d" class="active">3D</button><button type="button" data-view="2d">2D</button></div>
       <span class="whoami"><b id="whoami"></b><span class="sub" id="roleNote"></span></span>
-      <button type="button" class="btn gold" id="btnToday">النهاردة</button>
+      <button type="button" class="btn gold" id="btnStartDay">ابدأ اليوم</button>
+      <button type="button" class="btn" id="btnToday">النهاردة</button>
       <button type="button" class="btn ghost" id="logoutTop">خروج</button>
     </div>
   </header>
@@ -58,11 +65,13 @@
   </main>
 </div>
 
+<section class="person-page" id="personPage" hidden></section>
+
 <div class="drawer-scrim" id="scrim" hidden></div>
 <aside class="drawer" id="drawer" hidden aria-live="polite"></aside>
 <div class="toast-wrap" id="toastWrap"></div>
 
 <script type="module" src="google-auth.js?v=20261210j"></script>
-<script type="module" src="app.js?v=20261210i"></script>
+<script type="module" src="app.js?v=20261210k"></script>
 </body>
 </html>

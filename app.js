@@ -1,5 +1,6 @@
 // app.js — شركة الوعد (Firebase Auth + Firestore)
-import * as DB from './data.js?v=20261210i';
+import * as DB from './data.js?v=20261210k';
+import * as WF from './workfeed.js?v=20261210k';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -13,6 +14,7 @@ let office = null;
 let currentView = '3d';
 let boardFilter = { type: 'all', id: null };
 let layoutEdit = false;
+let FEED = null;
 
 const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -51,8 +53,9 @@ function canSeeLeads() {
 }
 function visibleTasks() {
   if (!ME) return [];
-  if (isOwner()) return S.tasks;
-  return S.tasks.filter((t) => t.ownerId === ME.id || t.departmentId === ME.departmentId);
+  const tasks = allTasks();
+  if (isOwner()) return tasks;
+  return tasks.filter((t) => t.ownerId === ME.id || t.departmentId === ME.departmentId);
 }
 const presenceColor = (id) => (DB.presenceOf(id) || {}).color || '#5b6b63';
 const isAI = (m) => !!m && (m.memberType === 'ai' || m.kind === 'ai');
@@ -183,6 +186,7 @@ async function bootAuth() {
         }
         showApp();
         renderAll();
+        routeFromHash();
       }, scoped);
     } catch (e) {
       console.error('boot', e);
@@ -244,6 +248,9 @@ function renderSidebar() {
       <button type="button" class="nav-item" data-open="projects"><span class="dot" style="background:#8a7cf6"></span><span>المشاريع</span><span class="count">${S.projects.length}</span></button>
       ${canSeeLeads() ? `<button type="button" class="nav-item" data-open="leads"><span class="dot" style="background:#d9834a"></span><span>العملاء المحتملون</span><span class="count">${S.leads.length}</span></button>` : ''}
       ${canSeeLeads() ? `<button type="button" class="nav-item" data-open="docs"><span class="dot" style="background:#c9a227"></span><span>العروض والفواتير</span><span class="count">${(S.quotes || []).length + (S.invoices || []).length}</span></button>` : ''}
+      <button type="button" class="nav-item" data-open="plan"><span class="dot" style="background:#3fae86"></span><span>خطة النهاردة</span><span class="count">${currentPlan() ? currentPlan().items.length + ' بند' : 'ابدأ اليوم'}</span></button>
+      <button type="button" class="nav-item" data-open="metrics"><span class="dot" style="background:#c9a227"></span><span>أرقام الشركة</span><span class="count">${metricsSnapshot().income.total > 0 ? money(metricsSnapshot().income.total) : 'النهاردة'}</span></button>
+      <button type="button" class="nav-item" data-open="eod"><span class="dot" style="background:#e2604a"></span><span>تقرير نهاية اليوم</span><span class="count">${(S.meta && S.meta.dayPlan) ? 'جاهز' : '—'}</span></button>
       <button type="button" class="nav-item" data-open="week"><span class="dot" style="background:#37d39b"></span><span>تقرير الأسبوع</span><span class="count">أرقام</span></button>
       <button type="button" class="nav-item" data-open="profile"><span class="dot" style="background:#c9a227"></span><span>بروفايل الشركة</span><span class="count">والإيميل</span></button>
       ${isOwner() ? `<button type="button" class="nav-item" data-open="settings"><span class="dot" style="background:#9db3a9"></span><span>الإعدادات</span><span class="count">المالك</span></button>` : ''}
@@ -251,14 +258,25 @@ function renderSidebar() {
     <div class="side-block"><h3>الأقسام</h3><div class="nav-list">${deptRows || '<p class="empty">مفيش أقسام</p>'}</div></div>
     <div class="side-block"><h3>المشاريع</h3><div class="nav-list">${projectRows || '<p class="empty">مفيش مشاريع</p>'}</div></div>
     <div class="side-block"><h3>الموظفين (${S.members.length})</h3><div class="nav-list">${staffRows || '<p class="empty">مفيش موظفين لسه</p>'}</div></div>
+    <div class="side-block"><h3>الشغل الحقيقي</h3>
+      <button type="button" class="nav-item" data-open="live"><span class="dot" style="background:#3fae86"></span><span>${FEED ? WF.summary(FEED, S).workstreams + ' مسار شغل' : 'مش متحمّل'}</span><span class="count">${FEED ? WF.summary(FEED, S).open + ' مفتوح' : '—'}</span></button>
+      <p class="note" style="margin:8px 0 0">${esc(FEED ? feedStamp() : 'ملف الشغل الحقيقي مش متحمّل')}</p>
+    </div>
+    <div class="side-block"><button type="button" class="btn" id="installBtn" style="width:100%">تثبيت التطبيق على الموبايل</button></div>
     <div class="side-block"><p class="note">${esc(ME ? ME.name : '')} — ${esc(ME ? ME.title : '')} · ${isOwner() ? 'كل الصلاحيات' : 'شغلك وقسمك بس'}</p></div>`;
 
   $$('[data-dept]', $('#sidebar')).forEach((b) => b.addEventListener('click', () => { openDepartment(b.dataset.dept); if (currentView === '3d' && office) office.focusDepartment(b.dataset.dept); }));
   $$('[data-member]', $('#sidebar')).forEach((b) => b.addEventListener('click', () => { openPerson(b.dataset.member); if (currentView === '3d' && office) office.focusMember(b.dataset.member); }));
   $$('[data-project]', $('#sidebar')).forEach((b) => b.addEventListener('click', () => openProject(b.dataset.project)));
+  const ib = $('#installBtn', $('#sidebar'));
+  if (ib) ib.addEventListener('click', promptInstall);
   $$('[data-open]', $('#sidebar')).forEach((b) => b.addEventListener('click', () => {
     const w = b.dataset.open;
     if (w === 'today') openToday();
+    if (w === 'plan') openDayPlan();
+    if (w === 'metrics') openMetrics();
+    if (w === 'eod') openEodReport();
+    if (w === 'live') openLiveWork();
     if (w === 'tasks') openBoard({ type: 'all' });
     if (w === 'projects') openProjects();
     if (w === 'leads') openLeads();
@@ -294,6 +312,14 @@ function render2D() {
   $$('[data-open]', $('#plan')).forEach((b) => b.addEventListener('click', () => openBoard({ type: 'all' })));
 }
 
+function officeState() {
+  return Object.assign({}, S, {
+    tasks: allTasks(),
+    metrics: metricsSnapshot(),
+    feed: FEED ? WF.summary(FEED, S) : null,
+  });
+}
+
 function renderAll() {
   if (!ME) return;
   renderHeader();
@@ -302,7 +328,8 @@ function renderAll() {
   renderDemoBanner();
   renderStageMeta();
   if (currentView === '2d') render2D();
-  if (office) office.update(S);
+  if (office) office.update(officeState());
+  maybeEod();
 }
 
 function setView(view) {
@@ -312,7 +339,7 @@ function setView(view) {
   $('#view2d').classList.toggle('hidden', view !== '2d');
   renderStageMeta();
   if (view === '2d') render2D();
-  if (view === '3d' && office) office.update(S);
+  if (view === '3d' && office) office.update(officeState());
 }
 
 // ---------------- كارت الشخص ----------------
@@ -321,8 +348,10 @@ function openPerson(id) {
   if (!m) return;
   if (office) office.setSelected(id);
   const dept = deptById(m.departmentId);
-  const open = S.tasks.filter((t) => t.ownerId === id && t.status !== 'done');
-  const done = S.tasks.filter((t) => t.ownerId === id && t.status === 'done');
+  const ownTasks = allTasks().filter((t) => t.ownerId === id);
+  const open = ownTasks.filter((t) => t.status !== 'done');
+  const done = ownTasks.filter((t) => t.status === 'done');
+  const live = liveForMember(m);
   if (isAI(m)) {
     const deptTasks = S.tasks.filter((t) => t.departmentId === m.departmentId && t.status !== 'done');
     openDrawer(m.name + ' — ' + (m.title || 'مساعد ذكي'), 'مساعد ذكي · ' + (dept ? dept.name : ''), `
@@ -357,10 +386,14 @@ function openPerson(id) {
     <div class="person-head">${avatarChip(m, 56)}<div style="display:flex;flex-direction:column;gap:6px"><strong style="font-size:1rem">${esc(m.name)}</strong><div style="display:flex;gap:6px;flex-wrap:wrap">${kindBadge(m)}<span class="badge"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${presenceColor(m.presence)}"></i> ${esc(DB.presenceOf(m.presence).label)}</span></div><span class="sub">${esc(m.email || '')}</span></div></div>
     <div class="section"><h4>المسؤوليات</h4><div class="kv">${(m.responsibilities || []).map((r) => `<div class="kv-row">• ${esc(r)}</div>`).join('') || '<p class="empty">مفيش مسؤوليات مسجلة</p>'}</div></div>
     <div class="section"><h4>حالة التواجد (يدوية)</h4><div class="pres-select">${presenceBtns}</div></div>
+    <div class="section"><h4>الشغل الحقيقي (${live.filter((t) => t.status !== 'done').length})</h4>
+      ${live.length ? `<div class="plan-list">${live.slice(0, 6).map((t) => `<div class="plan-item" data-live="${esc(t.id)}"><div class="grow"><div class="plan-title">${esc(t.title)}</div><div class="meta"><span class="chip">${esc(t.workstream)}</span><span class="chip">${esc(liveStateLabel(t.liveState))}</span></div></div></div>`).join('')}</div>` : '<p class="empty">مفيش بنود شغل حقيقي على القسم ده</p>'}
+      <p class="note">${esc(feedStamp())}</p>
+    </div>
     <div class="section"><h4>المهام الحالية (${open.length})</h4><div class="task-list">${taskRows}</div>${done.length ? `<p class="note">خلص ${done.length} مهمة قبل كده.</p>` : ''}</div>
     <div class="section"><h4>آخر تحديث</h4><p class="note">${esc((m.lastUpdate && m.lastUpdate.text) || 'مفيش تحديث')}<br><span class="sub">${esc(fmtDateTime((m.lastUpdate || {}).at))}</span></p></div>
     <div class="section"><h4>سجل التسليمات</h4><div class="timeline">${handoffRows}</div></div>
-    <div class="form-actions">${isOwner() ? `<button type="button" class="btn gold" id="btnAssignTo">إسناد مهمة جديدة</button><button type="button" class="btn" id="btnEditMember">تعديل بيانات العضو</button>` : '<p class="note">التعديل متاح للمالك بس.</p>'}</div>
+    <div class="form-actions"><button type="button" class="btn" id="btnPersonPage">صفحة الموظف</button>${isOwner() ? `<button type="button" class="btn gold" id="btnAssignTo">إسناد مهمة جديدة</button><button type="button" class="btn" id="btnEditMember">تعديل بيانات العضو</button>` : '<p class="note">التعديل متاح للمالك بس.</p>'}</div>
   `, {
     after(root) {
       $$('[data-presence]', root).forEach((b) => b.addEventListener('click', () => {
@@ -373,6 +406,9 @@ function openPerson(id) {
       if (a) a.addEventListener('click', () => openTaskEditor(null, { ownerId: m.id, departmentId: m.departmentId }));
       const e = $('#btnEditMember', root);
       if (e) e.addEventListener('click', () => openMemberForm(m.id));
+      const pp = $('#btnPersonPage', root);
+      if (pp) pp.addEventListener('click', () => openPersonPage(m.id));
+      $$('[data-live]', root).forEach((b) => b.addEventListener('click', () => openLiveTask(b.dataset.live)));
     },
   });
 }
@@ -408,11 +444,12 @@ function openDepartment(deptId) {
 // ---------------- مهام ----------------
 function taskCard(t) {
   const o = memberById(t.ownerId); const d = deptById(t.departmentId); const st = DB.statusOf(t.status); const due = dueInfo(t);
-  return `<div class="task"><h5>${esc(t.title)}${t.demo ? ' <span class="badge demo">تجريبي</span>' : ''}</h5>
-    <div class="meta"><span class="chip">${esc(t.project || 'بدون مشروع')}</span><span class="chip" style="color:${st.color}">${esc(st.label)}</span>${o ? `<span class="chip">${esc(o.name)}</span>` : '<span class="chip">من غير مسؤول</span>'}${d ? `<span class="chip">${esc(d.name)}</span>` : ''}${(() => { const a = memberById(t.assistantId); return a ? `<span class="chip" style="color:#9df0cd">مساعد: ${esc(a.name)}</span>` : ''; })()}${due ? `<span class="chip ${due.cls}">${esc(due.label)} · ${esc(fmtDate(t.due))}</span>` : ''}</div>
+  const liveBadge = t.live ? ' <span class="badge live">شغل حقيقي</span>' : '';
+  return `<div class="task"><h5>${esc(t.title)}${liveBadge}${t.demo ? ' <span class="badge demo">تجريبي</span>' : ''}</h5>
+    <div class="meta"><span class="chip">${esc(t.project || 'بدون مشروع')}</span><span class="chip" style="color:${st.color}">${esc(st.label)}</span>${o ? `<span class="chip">${esc(o.name)}</span>` : '<span class="chip">من غير مسؤول</span>'}${d ? `<span class="chip">${esc(d.name)}</span>` : ''}${t.blocked ? '<span class="chip due-late">متوقف</span>' : ''}${(() => { const a = memberById(t.assistantId); return a ? `<span class="chip" style="color:#9df0cd">مساعد: ${esc(a.name)}</span>` : ''; })()}${due ? `<span class="chip ${due.cls}">${esc(due.label)} · ${esc(fmtDate(t.due))}</span>` : ''}</div>
     <div class="meta"><span>المخرَج المطلوب: ${esc(t.output || '—')}</span></div>
     ${t.needsOwner && t.status !== 'done' ? '<span class="badge">مستني قرار المالك</span>' : ''}
-    <div class="task-actions"><button type="button" class="btn tiny" data-task="${t.id}">تفاصيل</button>${t.status !== 'done' ? `<button type="button" class="btn tiny" data-handoff="${t.id}">تسليم / نقل</button>` : ''}</div></div>`;
+    <div class="task-actions"><button type="button" class="btn tiny" data-task="${t.id}">تفاصيل</button>${!t.live && t.status !== 'done' ? `<button type="button" class="btn tiny" data-handoff="${t.id}">تسليم / نقل</button>` : ''}</div></div>`;
 }
 function openBoard(filter) {
   if (filter) boardFilter = filter;
@@ -468,8 +505,9 @@ function openHandoff(taskId) {
 }
 
 function openTaskEditor(taskId, preset = {}) {
+  if (taskId && String(taskId).startsWith('lf-')) return openLiveTask(taskId);
   const isNew = !taskId;
-  const t = isNew ? { id: DB.uid('t'), title: '', project: (S.projects[0] || {}).name || '', departmentId: preset.departmentId || (S.departments[0] || {}).id, ownerId: preset.ownerId || ME.id, due: todayISO(), status: 'new', priority: 'متوسطة', output: '', needsOwner: false } : S.tasks.find((x) => x.id === taskId);
+  const t = isNew ? { id: DB.uid('t'), title: preset.presetTitle || '', project: (S.projects[0] || {}).name || '', departmentId: preset.departmentId || (S.departments[0] || {}).id, ownerId: preset.ownerId || ME.id, due: todayISO(), status: 'new', priority: 'متوسطة', output: preset.output || '', needsOwner: false } : S.tasks.find((x) => x.id === taskId);
   if (!t) return;
   const canEdit = isOwner() || t.ownerId === ME.id;
   const memberOptions = S.members.map((m) => `<option value="${m.id}" ${m.id === t.ownerId ? 'selected' : ''}>${esc(m.name)}${isAI(m) && m.title ? ' — ' + esc(m.title) : ''}</option>`).join('') + (t.ownerId ? '' : '<option value="">من غير مسؤول</option>');
@@ -1052,7 +1090,7 @@ function openContractView(id) {
 function openWeek() {
   const today = todayISO();
   const start = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
-  const tasks = S.tasks || [];
+  const tasks = allTasks();
   const open = tasks.filter((t) => t.status !== 'done');
   const overdue = open.filter((t) => t.due && t.due < today);
   const thisWeek = open.filter((t) => t.due && t.due >= start && t.due <= today);
@@ -1139,6 +1177,10 @@ function openSettings() {
       <p class="note">${S.tasks.some((t) => t.demo) || S.leads.some((l) => l.demo) ? 'في بيانات تجريبية محمّلة دلوقتي (معلّمة «تجريبي»).' : 'مفيش بيانات تجريبية.'}</p>
       <div class="form-actions"><button type="button" class="btn" id="seedDemo">حمّل بيانات تجريبية</button><button type="button" class="btn danger" id="clearDemo">امسح البيانات التجريبية</button><button type="button" class="btn" id="exportData">صدّر JSON</button></div>
     </div>
+    <div class="section"><h4>الموبايل والأرقام</h4>
+      <div class="form-actions"><button type="button" class="btn" id="setInstall">تثبيت التطبيق على الموبايل</button><button type="button" class="btn gold" id="setMetrics">أرقام الشركة</button><button type="button" class="btn" id="setLive">الشغل الحقيقي</button></div>
+      <p class="note">أرقام الشركة: دخل الشهر وعدد العملاء بيتحسبوا من الفواتير والعملاء المسجلين، والاشتراكات وأول عيادة بتتسجل من هنا.</p>
+    </div>
     <div class="section"><h4>الحساب</h4><p class="note">${esc((ME || {}).email || '')}</p><div class="form-actions"><button type="button" class="btn danger" id="logoutBtn">تسجيل خروج</button></div></div>
   `, {
     after(root) {
@@ -1185,6 +1227,9 @@ function openSettings() {
         const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'waad-office-data.json'; a.click(); URL.revokeObjectURL(a.href);
       });
       $('#logoutBtn', root).addEventListener('click', () => DB.logout());
+      $('#setInstall', root).addEventListener('click', promptInstall);
+      $('#setMetrics', root).addEventListener('click', openMetrics);
+      $('#setLive', root).addEventListener('click', openLiveWork);
     },
   });
 }
@@ -1254,6 +1299,518 @@ function openDeptForm(id) {
   });
 }
 
+// ================= الشغل الحقيقي =================
+// FEED = ملف data/workfeed.json بعد ما اتحوّل. المهام اللي جواه (lf-*) للقراءة بس:
+// مصدرها الملف مش التطبيق، فمفيش حفظ ليها في Firestore.
+
+const liveTasks = () => WF.toTasks(FEED, S);
+const allTasks = () => (S.tasks || []).concat(liveTasks());
+const liveTaskById = (id) => liveTasks().find((t) => t.id === id) || null;
+const liveStateLabel = (state) => ((FEED && FEED.states) || {})[state] || ({ new: 'جديدة', progress: 'جارية', review: 'بانتظار المراجعة', blocked: 'متوقفة', done: 'خلصت' }[state] || state || '—');
+
+function feedStamp() {
+  if (!FEED) return 'ملف الشغل الحقيقي مش متحمّل';
+  return `آخر تحديث للشغل الحقيقي: ${fmtDateTime(FEED.updatedAt)}${FEED.updatedBy ? ' · ' + FEED.updatedBy : ''}`;
+}
+
+// بنود الشغل الحقيقي اللي بتخص موظف: المسندة ليه + شغل قسمه
+function liveForMember(member) {
+  if (!member) return [];
+  return liveTasks().filter((t) => t.ownerId === member.id || (!t.ownerId && t.departmentId === member.departmentId));
+}
+
+function openLiveTask(id) {
+  const t = liveTaskById(id);
+  if (!t) return toast('البند ده مش موجود في ملف الشغل');
+  const dept = deptById(t.departmentId);
+  openDrawer(t.title, `شغل حقيقي · ${t.workstream}`, `
+    <div class="section">
+      <div class="meta" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+        <span class="badge live">من ملف الشغل</span>
+        <span class="chip">${esc(liveStateLabel(t.liveState))}</span>
+        ${dept ? `<span class="chip">${esc(dept.name)}</span>` : ''}
+        ${t.needsOwner ? '<span class="badge">محتاج قرار فارس</span>' : ''}
+      </div>
+      <div class="kv">
+        <div class="kv-row">المصدر: <strong>${esc(t.source || '—')}</strong></div>
+        <div class="kv-row">آخر تأكيد: <strong>${esc(fmtDate(t.asOf))}</strong></div>
+        <div class="kv-row">المسار: ${esc(t.workstream)}</div>
+      </div>
+      <p class="note">البند ده جاي من ملف الشغل الحقيقي (data/workfeed.json) — بيتحدّث من الملف مش من جوه التطبيق، عشان كده مفيش تعديل أو تسليم هنا. لو عايز تحوّله لمهمة بمسؤول وتاريخ، اعمل مهمة جديدة.</p>
+      <div class="form-actions">${isOwner() ? `<button type="button" class="btn gold" id="liveToTask">حوّلها لمهمة في المكتب</button>` : ''}<button type="button" class="btn ghost" id="liveBack">رجوع</button></div>
+    </div>
+  `, {
+    after(root) {
+      const back = $('#liveBack', root);
+      if (back) back.addEventListener('click', closeDrawer);
+      const mk = $('#liveToTask', root);
+      if (mk) mk.addEventListener('click', () => openTaskEditor(null, { presetTitle: t.title, departmentId: t.departmentId, output: t.source }));
+    },
+  });
+}
+
+// ================= أرقام الشركة =================
+function monthKeyOf(iso) { return String(iso || '').slice(0, 7); }
+
+function metricsSnapshot() {
+  const month = todayISO().slice(0, 7);
+  const manual = (S.meta && S.meta.metrics) || {};
+  const invs = (S.invoices || []).filter((i) => !i.demo);
+  const paid = invs.filter((i) => i.status === 'مدفوعة' && monthKeyOf(i.date) === month);
+  const fromInvoices = paid.reduce((a, i) => a + docTotal(i), 0);
+  const manualIncome = manual.month === month && manual.income ? Number(manual.income) : 0;
+  const clients = new Set();
+  (S.leads || []).forEach((l) => { if (l.name && !l.demo) clients.add(l.name.trim()); });
+  invs.forEach((i) => { if (i.clientName) clients.add(i.clientName.trim()); });
+  (S.quotes || []).forEach((q) => { if (q.clientName && !q.demo) clients.add(q.clientName.trim()); });
+  (S.contracts || []).forEach((c) => { if (c.clientName && !c.demo) clients.add(c.clientName.trim()); });
+  return {
+    month,
+    income: { fromInvoices, invoices: paid.length, manual: manualIncome, note: manual.incomeNote || '', total: fromInvoices + manualIncome },
+    clients: { count: clients.size, names: Array.from(clients).slice(0, 12) },
+    subs: { count: manual.subscriptions == null || manual.subscriptions === '' ? null : Number(manual.subscriptions), note: manual.subscriptionsNote || '' },
+    firstClinic: manual.firstClinic && manual.firstClinic.name ? manual.firstClinic : null,
+    updatedAt: manual.updatedAt || '',
+  };
+}
+
+function metricCard(label, value, sub, tone) {
+  return `<div class="metric-card"${tone ? ` style="--tone:${tone}"` : ''}>
+    <div class="metric-value">${esc(value)}</div>
+    <div class="metric-label">${esc(label)}</div>
+    ${sub ? `<div class="metric-sub">${esc(sub)}</div>` : ''}
+  </div>`;
+}
+
+function openMetrics() {
+  const m = metricsSnapshot();
+  const incomeValue = m.income.total > 0 ? money(m.income.total) : '—';
+  const incomeSub = m.income.total > 0
+    ? `من الفواتير: ${money(m.income.fromInvoices)} (${m.income.invoices} فاتورة)${m.income.manual ? ' + مسجل يدويًا: ' + money(m.income.manual) : ''}`
+    : 'مفيش دخل مسجل الشهر ده';
+  const feedSum = WF.summary(FEED, S);
+  openDrawer('أرقام الشركة', `${fmtDate(todayISO())} · من بيانات المكتب نفسها`, `
+    <div class="metrics-grid">
+      ${metricCard('دخل الشهر', incomeValue, incomeSub, '#c9a227')}
+      ${metricCard('عدد العملاء', m.clients.count || '—', m.clients.count ? 'من العملاء المسجلين (عملاء محتملين/عروض/فواتير/اتفاقيات)' : 'مفيش عملاء مسجلين لسه', '#4a86d8')}
+      ${metricCard('اشتراكات نشطة', m.subs.count == null ? '—' : String(m.subs.count), m.subs.count == null ? 'محتاج تسجيل من الإعدادات' : (m.subs.note || 'مسجّل يدويًا'), '#3fae86')}
+      ${metricCard('أول عيادة اشتركت', m.firstClinic ? m.firstClinic.name : '—', m.firstClinic ? fmtDate(m.firstClinic.date) : 'لسه مفيش عيادة مشتركة مسجلة', '#8a7cf6')}
+    </div>
+    <div class="section"><h4>الأرقام دي جاية منين</h4>
+      <div class="kv">
+        <div class="kv-row">دخل الشهر وعدد العملاء: <strong>محسوبين من الفواتير والعروض والاتفاقيات والعملاء المسجلين في المكتب</strong> — أي فاتورة مدفوعة الشهر ده بتدخل تلقائي.</div>
+        <div class="kv-row">الاشتراكات النشطة وأول عيادة: <strong>مفيش مصدر آلي ليهم لحد دلوقتي</strong>، فبيتسجلوا من الإعدادات (والتطبيق بيعرضهم زي ما هما، من غير تخمين).</div>
+        <div class="kv-row">أرقام مبيعات المتجر (Easy Orders) مش في المكتب — لو عايزها في الإجمالي، اكتبها في «دخل مسجل يدويًا» مع ملاحظة المصدر.</div>
+        <div class="kv-row">آخر تحديث للأرقام المسجلة يدويًا: <strong>${esc(m.updatedAt ? fmtDateTime(m.updatedAt) : 'مفيش')}</strong></div>
+      </div>
+      ${isOwner() ? '<div class="form-actions"><button type="button" class="btn gold" id="editMetrics">حدّث الأرقام</button></div>' : ''}
+    </div>
+    <div class="section"><h4>الشغل الحقيقي</h4>
+      <div class="kv">
+        <div class="kv-row">${feedSum.workstreams} مسار شغل · ${feedSum.open} بند مفتوح · ${feedSum.blocked} متوقف · ${feedSum.done} خلص</div>
+        <div class="kv-row">${esc(feedStamp())}</div>
+      </div>
+      <p class="note">ده جاي من ملف data/workfeed.json — بيتحدّث من الملف على الريبو، ومش بيحفظ أي حاجة في التطبيق.</p>
+    </div>
+  `, {
+    after(root) {
+      const b = $('#editMetrics', root);
+      if (b) b.addEventListener('click', openMetricsForm);
+    },
+  });
+}
+
+function openMetricsForm() {
+  if (!isOwner()) return toast('التعديل للمالك بس');
+  const m = metricsSnapshot();
+  const manual = (S.meta && S.meta.metrics) || {};
+  openDrawer('تحديث أرقام الشركة', 'اللي مفيش ليه مصدر آلي', `
+    <p class="note">دخل الشهر وعدد العملاء محسوبين تلقائيًا من الفواتير والعملاء — مش بيتكتبوا هنا. اللي بتكتبه هنا هو اللي المكتب مش عارفه لوحده.</p>
+    <div class="field"><label>اشتراكات نشطة (عدد)</label><input id="mxSubs" type="number" inputmode="numeric" value="${esc(manual.subscriptions == null ? '' : String(manual.subscriptions))}" placeholder="مثال: 3"></div>
+    <div class="field"><label>ملاحظة على الاشتراكات</label><input id="mxSubsNote" value="${esc(manual.subscriptionsNote || '')}" placeholder="مثال: 3 عيادات + مدرس واحد"></div>
+    <div class="form-row"><div class="field"><label>أول عيادة اشتركت — الاسم</label><input id="mxClinic" value="${esc((m.firstClinic || {}).name || '')}"></div><div class="field"><label>تاريخ الاشتراك</label><input id="mxClinicDate" type="date" value="${esc((m.firstClinic || {}).date || '')}"></div></div>
+    <div class="field"><label>دخل مسجل يدويًا للشهر (جنيه) — لو مش داخل في فواتير المكتب</label><input id="mxIncome" type="number" inputmode="numeric" value="${esc(manual.month === m.month && manual.income ? String(manual.income) : '')}" placeholder="اتركه فاضي لو مفيش"></div>
+    <div class="field"><label>مصدر الدخل اليدوي</label><input id="mxIncomeNote" value="${esc(manual.incomeNote || '')}" placeholder="مثال: مبيعات المتجر من Easy Orders"></div>
+    <div class="form-actions"><button type="button" class="btn gold" id="mxSave">احفظ الأرقام</button><button type="button" class="btn ghost" id="mxBack">رجوع</button></div>
+  `, {
+    after(root) {
+      $('#mxBack', root).addEventListener('click', openMetrics);
+      $('#mxSave', root).addEventListener('click', async () => {
+        const subsRaw = $('#mxSubs', root).value.trim();
+        const clinic = $('#mxClinic', root).value.trim();
+        const metrics = {
+          month: m.month,
+          subscriptions: subsRaw === '' ? null : Number(subsRaw),
+          subscriptionsNote: $('#mxSubsNote', root).value.trim(),
+          firstClinic: clinic ? { name: clinic, date: $('#mxClinicDate', root).value || '' } : null,
+          income: $('#mxIncome', root).value.trim() === '' ? 0 : Number($('#mxIncome', root).value),
+          incomeNote: $('#mxIncomeNote', root).value.trim(),
+          updatedAt: nowISO(),
+          updatedBy: (ME && ME.email) || '',
+        };
+        try {
+          await DB.saveMeta({ metrics });
+          S.meta = Object.assign({}, S.meta, { metrics });
+          renderAll();
+          toast('اتحفظت أرقام الشركة');
+          openMetrics();
+        } catch (e) {
+          toast('الحفظ فشل: ' + (e.code || e.message || ''));
+        }
+      });
+    },
+  });
+}
+
+// ================= ابدأ اليوم + تقرير نهاية اليوم =================
+function planItems() {
+  const today = todayISO();
+  const open = allTasks().filter((t) => t.status !== 'done');
+  return open
+    .filter((t) => (t.due && t.due <= today) || (t.live && t.liveState === 'progress'))
+    .map((t) => ({
+      key: t.id,
+      live: !!t.live,
+      title: t.title,
+      project: t.project || '',
+      memberId: t.ownerId || '',
+      departmentId: t.departmentId || '',
+      due: t.due || '',
+      source: t.live ? t.source : '',
+    }));
+}
+
+function currentPlan() {
+  const p = S.meta && S.meta.dayPlan;
+  return p && p.date === todayISO() ? p : null;
+}
+
+async function startDay() {
+  const items = planItems();
+  if (!items.length) return toast('مفيش شغل مفتوح للنهاردة — مفيش حاجة تتوزع');
+  const plan = { date: todayISO(), at: nowISO(), by: (ME && ME.name) || '', items };
+  try {
+    await DB.saveMeta({ dayPlan: plan });
+    S.meta = Object.assign({}, S.meta, { dayPlan: plan });
+  } catch (e) {
+    toast('الحفظ فشل: ' + (e.code || e.message || ''));
+    return;
+  }
+  renderAll();
+  toast(`اتوزّعت خطة النهاردة: ${items.length} بند`);
+  openDayPlan();
+}
+
+function planStatusOf(item) {
+  const t = allTasks().find((x) => x.id === item.key);
+  if (!t) return { key: 'gone', label: 'مش موجود' };
+  if (t.status === 'done') return { key: 'done', label: 'خلص' };
+  if (t.due && t.due < todayISO()) return { key: 'late', label: 'متأخر' };
+  if (t.status === 'review') return { key: 'review', label: 'مراجعة' };
+  if (t.status === 'progress') return { key: 'progress', label: 'شغال فيه' };
+  return { key: 'new', label: 'لسه مبدأش' };
+}
+
+function planGroups(plan) {
+  const map = new Map();
+  (plan.items || []).forEach((it) => {
+    const m = memberById(it.memberId);
+    const d = deptById(it.departmentId);
+    const key = m ? m.id : 'dept:' + (it.departmentId || 'none');
+    const label = m ? m.name : (d ? 'قسم ' + d.name : 'من غير مسؤول');
+    if (!map.has(key)) map.set(key, { member: m, label, items: [] });
+    map.get(key).items.push(it);
+  });
+  return Array.from(map.values()).sort((a, b) => b.items.length - a.items.length);
+}
+
+function planItemRow(it) {
+  const st = planStatusOf(it);
+  const cls = st.key === 'late' ? 'due-late' : st.key === 'done' ? '' : st.key === 'review' ? 'due-today' : '';
+  return `<div class="plan-item">
+    <div class="grow">
+      <div class="plan-title">${esc(it.title)}${it.live ? ' <span class="badge live">شغل حقيقي</span>' : ''}</div>
+      <div class="meta"><span class="chip">${esc(it.project || 'بدون مشروع')}</span><span class="chip ${cls}">${esc(st.label)}</span>${it.due ? `<span class="chip">${esc(fmtDate(it.due))}</span>` : ''}</div>
+    </div>
+    <div class="row-actions">
+      ${it.live ? '' : `<button type="button" class="btn tiny" data-open-task="${esc(it.key)}">فتح</button>${st.key !== 'done' ? `<button type="button" class="btn tiny gold" data-plan-done="${esc(it.key)}">خلصتها</button>` : ''}`}
+    </div>
+  </div>`;
+}
+
+function openDayPlan() {
+  const plan = currentPlan();
+  if (!plan) return openStartDayIntro();
+  const groups = planGroups(plan);
+  const done = plan.items.filter((it) => planStatusOf(it).key === 'done').length;
+  openDrawer('خطة النهاردة', `${fmtDate(plan.date)} · ${plan.items.length} بند · ${done} خلص · وزّعها ${plan.by || '—'}`, `
+    <div class="plan-progress"><div class="bar"><i style="width:${plan.items.length ? Math.round((done / plan.items.length) * 100) : 0}%"></i></div><span>${done} من ${plan.items.length}</span></div>
+    ${groups.map((g) => `<div class="section"><h4>${esc(g.label)} (${g.items.length})</h4><div class="plan-list">${g.items.map(planItemRow).join('')}</div></div>`).join('')}
+    <div class="form-actions">
+      <button type="button" class="btn" id="planRebuild">وزّع من جديد</button>
+      <button type="button" class="btn gold" id="planReport">تقرير نهاية اليوم</button>
+    </div>
+    <p class="note">«ابدأ اليوم» بتلم كل اللي مستحق النهاردة أو متأخر (من مهام المكتب + بنود الشغل الحقيقي) وتوزعه على الموظفين حسب المسؤول أو القسم. التقرير بيتولد من نفس الخطة.</p>
+  `, {
+    after(root) {
+      $$('[data-open-task]', root).forEach((b) => b.addEventListener('click', () => openTaskEditor(b.dataset.openTask)));
+      $$('[data-plan-done]', root).forEach((b) => b.addEventListener('click', () => markDone(b.dataset.planDone)));
+      $('#planRebuild', root).addEventListener('click', startDay);
+      $('#planReport', root).addEventListener('click', () => openEodReport(plan.date));
+    },
+  });
+}
+
+function openStartDayIntro() {
+  const items = planItems();
+  const groups = planGroups({ items });
+  openDrawer('ابدأ اليوم', `${fmtDate(todayISO())} · ${items.length} بند مستحق`, `
+    <p class="note">الزر ده بيوزّع شغل النهاردة على الموظفين: كل اللي مستحق النهاردة أو متأخر أو من غير تاريخ — من مهام المكتب ومن بنود الشغل الحقيقي. وفي آخر اليوم التقرير بيقارن اللي اتوزّع باللي اتعمل.</p>
+    ${items.length ? `<div class="section"><h4>التوزيع المتوقع</h4>${groups.map((g) => `<div class="list-row"><div class="grow"><div>${esc(g.label)}</div><div class="sub">${g.items.length} بند</div></div></div>`).join('')}</div>` : '<p class="empty">مفيش شغل مستحق النهاردة</p>'}
+    <div class="form-actions"><button type="button" class="btn gold" id="planStart" ${items.length ? '' : 'disabled'}>وزّع خطة النهاردة</button></div>
+  `, { after(root) { const b = $('#planStart', root); if (b) b.addEventListener('click', startDay); } });
+}
+
+async function markDone(taskId) {
+  const t = S.tasks.find((x) => x.id === taskId);
+  if (!t) return toast('البند ده من ملف الشغل — بيتحدّث من الملف');
+  const prev = t.status;
+  t.status = 'done';
+  t.updated = nowISO();
+  S.handoffs.push({ id: DB.uid('h'), taskId: t.id, fromId: t.ownerId || ME.id, toId: t.ownerId || ME.id, departmentId: t.departmentId, delivered: `خلصها في خطة اليوم (كانت: ${(DB.statusOf(prev) || {}).label || prev})`, at: nowISO() });
+  persist();
+  renderAll();
+  toast('اتقفلت: ' + t.title);
+  openDayPlan();
+}
+
+function openEodReport(date) {
+  const plan = S.meta && S.meta.dayPlan;
+  const target = date || todayISO();
+  if (!plan || plan.date !== target) {
+    return openDrawer('تقرير نهاية اليوم', fmtDate(target), `<p class="empty">مفيش خطة متوزّعة لليوم ده — اضغط «ابدأ اليوم» الأول.</p><div class="form-actions"><button type="button" class="btn gold" id="eodStart">ابدأ اليوم</button></div>`, { after(root) { $('#eodStart', root).addEventListener('click', startDay); } });
+  }
+  const groups = planGroups(plan).map((g) => {
+    const rows = g.items.map((it) => ({ it, st: planStatusOf(it) }));
+    return { label: g.label, rows, done: rows.filter((r) => r.st.key === 'done').length, late: rows.filter((r) => r.st.key === 'late').length };
+  });
+  const total = plan.items.length;
+  const done = groups.reduce((a, g) => a + g.done, 0);
+  const late = groups.reduce((a, g) => a + g.late, 0);
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  openDrawer('تقرير نهاية اليوم', `${fmtDate(plan.date)} · ${done}/${total} خلص`, `
+    <div class="metrics-grid">
+      ${metricCard('اتعمل', String(done), `من ${total} بند وزّعهم ${plan.by || '—'}`, '#3fae86')}
+      ${metricCard('اتأخر', String(late), late ? 'لازم يتحل بكرة' : 'مفيش متأخرات', '#e2604a')}
+      ${metricCard('نسبة الإنجاز', pct + '%', fmtDate(plan.date), '#c9a227')}
+    </div>
+    ${groups.map((g) => `<div class="section"><h4>${esc(g.label)} — ${g.done}/${g.rows.length}</h4><div class="plan-list">
+      ${g.rows.map((r) => `<div class="plan-item"><div class="grow"><div class="plan-title">${esc(r.it.title)}</div><div class="meta"><span class="chip">${esc(r.it.project || 'بدون مشروع')}</span><span class="chip ${r.st.key === 'late' ? 'due-late' : ''}">${esc(r.st.label)}</span></div></div></div>`).join('')}
+    </div></div>`).join('')}
+    <p class="note">التقرير بيتولد من خطة اليوم نفسها لما تفتح التطبيق بعد 8 بالليل. مفيش سيرفر بيبعت التقرير لوحده — لو اليوم قفل والتطبيق مقفول، التقرير بيظهر أول ما تفتحه.</p>
+    <div class="form-actions"><button type="button" class="btn" id="eodPrint">اطبع / PDF</button><button type="button" class="btn gold" id="eodNext">خطة بكرة</button></div>
+  `, { wide: true, after(root) { $('#eodPrint', root).addEventListener('click', () => window.print()); $('#eodNext', root).addEventListener('click', openDayPlan); } });
+}
+
+let eodChecked = false;
+function maybeEod() {
+  if (eodChecked || !ME) return;
+  eodChecked = true;
+  const plan = S.meta && S.meta.dayPlan;
+  if (!plan || plan.date !== todayISO()) return;
+  if ((S.meta && S.meta.eodSeen) === plan.date) return;
+  if (new Date().getHours() < 20) return;
+  DB.saveMeta({ eodSeen: plan.date }).then(() => { S.meta = Object.assign({}, S.meta, { eodSeen: plan.date }); }).catch(() => {});
+  openEodReport(plan.date);
+}
+
+// ================= صفحة الموظف =================
+function personPageData(id) {
+  const m = memberById(id);
+  if (!m) return null;
+  const own = allTasks().filter((t) => t.ownerId === id);
+  const open = own.filter((t) => t.status !== 'done');
+  const done = own.filter((t) => t.status === 'done').sort((a, b) => String(b.updated || b.due || '').localeCompare(String(a.updated || a.due || '')));
+  const late = open.filter((t) => t.due && t.due < todayISO()).sort((a, b) => String(a.due).localeCompare(String(b.due)));
+  const live = liveForMember(m);
+  const handoffs = S.handoffs.filter((h) => h.fromId === id || h.toId === id).slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  return { m, open, done, late, live, handoffs };
+}
+
+function personPageRow(t) {
+  const st = DB.statusOf(t.status);
+  const due = dueInfo(t);
+  return `<div class="pp-row" data-pp-task="${esc(t.id)}">
+    <div class="grow">
+      <div class="plan-title">${esc(t.title)}${t.live ? ' <span class="badge live">شغل حقيقي</span>' : ''}</div>
+      <div class="meta"><span class="chip">${esc(t.project || 'بدون مشروع')}</span><span class="chip" style="color:${st.color}">${esc(st.label)}</span>${due ? `<span class="chip ${due.cls}">${esc(due.label)}</span>` : ''}${t.asOf ? `<span class="chip">آخر تأكيد: ${esc(fmtDate(t.asOf))}</span>` : ''}</div>
+    </div>
+  </div>`;
+}
+
+function renderPersonPage(id) {
+  const data = personPageData(id);
+  const host = $('#personPage');
+  if (!data) {
+    host.innerHTML = '<div class="pp-wrap"><p class="empty">الموظف ده مش موجود.</p><a class="btn" href="#">رجوع للمكتب</a></div>';
+    host.hidden = false;
+    return;
+  }
+  const { m, open, done, late, live, handoffs } = data;
+  const dept = deptById(m.departmentId);
+  const liveOpen = live.filter((t) => t.status !== 'done');
+  const nowDoing = liveOpen[0] || open[0] || null;
+  const lastHandoff = handoffs[0];
+  host.innerHTML = `
+    <div class="pp-wrap">
+      <div class="pp-top">
+        <a class="btn ghost" href="#" id="ppBack">→ رجوع للمكتب</a>
+        <span class="sub">${esc(feedStamp())}</span>
+      </div>
+      <header class="pp-head">
+        ${avatarChip(m, 64)}
+        <div class="pp-id">
+          <h1>${esc(m.name)}</h1>
+          <p>${esc(m.title || '')}${dept ? ' · ' + esc(dept.name) : ''}</p>
+          <div class="pp-badges">
+            ${kindBadge(m)}
+            <span class="badge"><i class="dot-live" style="background:${presenceColor(m.presence)}"></i> ${esc(DB.presenceOf(m.presence).label)}</span>
+            ${nowDoing ? `<span class="badge live">${esc(nowDoing.live ? 'شغال على: ' : 'عنده: ')}${esc(nowDoing.title.length > 52 ? nowDoing.title.slice(0, 52) + '…' : nowDoing.title)}</span>` : '<span class="badge">مفيش شغل مفتوح</span>'}
+          </div>
+        </div>
+        <div class="pp-stats">
+          <div><b>${open.length}</b><span>مفتوح</span></div>
+          <div><b>${late.length}</b><span>متأخر</span></div>
+          <div><b>${done.length}</b><span>خلص</span></div>
+        </div>
+      </header>
+
+      <div class="pp-grid">
+        <section class="pp-card">
+          <h3>آخر شغله</h3>
+          ${lastHandoff ? `<div class="pp-note">${esc((memberById(lastHandoff.fromId) || {}).name || '؟')} سلّم: ${esc(lastHandoff.delivered)}<span class="sub">${esc(fmtDateTime(lastHandoff.at))}</span></div>` : ''}
+          ${liveOpen.length ? `<div class="plan-list">${liveOpen.slice(0, 6).map((t) => `<div class="pp-row"><div class="grow"><div class="plan-title">${esc(t.title)}</div><div class="meta"><span class="chip">${esc(t.workstream)}</span><span class="chip">${esc(liveStateLabel(t.liveState))}</span><span class="chip">${esc(t.source)}</span></div></div></div>`).join('')}</div>` : '<p class="empty">مفيش بنود شغل حقيقي على القسم ده</p>'}
+          ${m.lastUpdate && m.lastUpdate.text ? `<div class="pp-note">آخر تحديث مسجل: ${esc(m.lastUpdate.text)}<span class="sub">${esc(fmtDateTime(m.lastUpdate.at))}</span></div>` : ''}
+        </section>
+
+        <section class="pp-card">
+          <h3>اللي متأخر (${late.length})</h3>
+          ${late.length ? `<div class="plan-list">${late.map(personPageRow).join('')}</div>` : '<p class="empty">مفيش حاجة متأخرة</p>'}
+          <h3 style="margin-top:14px">مفتوح دلوقتي (${open.length - late.length})</h3>
+          ${open.length - late.length ? `<div class="plan-list">${open.filter((t) => !late.includes(t)).slice(0, 10).map(personPageRow).join('')}</div>` : '<p class="empty">مفيش مهام مفتوحة غير المتأخر</p>'}
+        </section>
+
+        <section class="pp-card">
+          <h3>اللي خلصه (${done.length})</h3>
+          ${done.length ? `<div class="plan-list">${done.slice(0, 12).map(personPageRow).join('')}</div>` : '<p class="empty">مفيش مهام مقفولة لسه</p>'}
+          ${handoffs.length ? `<h3 style="margin-top:14px">سجل التسليمات</h3><div class="timeline">${handoffs.slice(0, 6).map((h) => `<div class="tl-item"><div>${esc((memberById(h.fromId) || {}).name || '؟')} → ${esc((memberById(h.toId) || {}).name || '؟')}</div><div>${esc(h.delivered)}</div><div class="when">${esc(fmtDateTime(h.at))}</div></div>`).join('')}</div>` : ''}
+        </section>
+      </div>
+    </div>`;
+  host.hidden = false;
+  document.body.classList.add('page-open');
+  const back = $('#ppBack', host);
+  if (back) back.addEventListener('click', (ev) => { ev.preventDefault(); location.hash = ''; });
+  $$('[data-pp-task]', host).forEach((el) => el.addEventListener('click', () => openTaskEditor(el.dataset.ppTask)));
+  host.scrollTop = 0;
+}
+
+function openPersonPage(id) {
+  closeDrawer();
+  location.hash = '#/person/' + encodeURIComponent(id);
+  renderPersonPage(id);
+}
+
+function routeFromHash() {
+  const hash = location.hash || '';
+  const m = hash.match(/^#\/person\/(.+)$/);
+  if (m) { renderPersonPage(decodeURIComponent(m[1])); return; }
+  $('#personPage').hidden = true;
+  document.body.classList.remove('page-open');
+  if (hash === '#today') openToday();
+  if (hash === '#tasks') openBoard({ type: 'all' });
+}
+
+// ================= تثبيت على الموبايل (PWA) =================
+let installEvent = null;
+let swReady = false;
+
+function wireInstall() {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installEvent = e;
+    const btn = $('#installBtn');
+    if (btn) btn.hidden = false;
+  });
+  window.addEventListener('appinstalled', () => { installEvent = null; toast('اتثبّت على الجهاز'); renderSidebar(); });
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+  if (standalone) document.body.classList.add('standalone');
+}
+
+function openInstallDrawer() {
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+  openDrawer('تثبيت التطبيق على الموبايل', ios ? 'آيفون — سفاري' : 'أندرويد / كروم', `
+    <div class="section"><h4>${standalone ? 'التطبيق متثبت خلاص' : ios ? 'على الآيفون (سفاري)' : 'على أندرويد (كروم)'}</h4>
+      ${standalone ? '<p class="note">انت فاتح المكتب من الأيقونة على الشاشة الرئيسية — خلاص متثبت.</p>' : `<div class="kv">
+        ${ios
+          ? '<div class="kv-row">١) افتح الموقع في <strong>سفاري</strong> (مش متصفح تاني).</div><div class="kv-row">٢) اضغط زرار المشاركة <strong>⬆️</strong> تحت.</div><div class="kv-row">٣) اختار <strong>«إضافة إلى الشاشة الرئيسية»</strong>.</div><div class="kv-row">٤) افتحه من الأيقونة — هيفتح ملء الشاشة زي التطبيق.</div>'
+          : '<div class="kv-row">١) افتح الموقع في <strong>كروم</strong> على الأندرويد.</div><div class="kv-row">٢) من قائمة المتصفح (⋮) اختار <strong>«تثبيت التطبيق»</strong> أو «إضافة إلى الشاشة الرئيسية».</div><div class="kv-row">٣) لو ظهر زرار «ثبّت دلوقتي» تحت، اضغطه وهو هيسألك تأكيد.</div>'}
+      </div>`}
+      <p class="note">التطبيق بيفتح ملء الشاشة من غير شريط المتصفح، وبيحفظ هيكل التطبيق عشان يفتح حتى لو النت ضعيف. البيانات نفسها (المهام والموظفين) بتحتاج نت لأنها في السحابة.</p>
+    </div>
+    <div class="form-actions"><button type="button" class="btn gold" id="installNow" ${installEvent ? '' : 'hidden'}>ثبّت دلوقتي</button><button type="button" class="btn ghost" id="installClose">تمام</button></div>
+  `, {
+    after(root) {
+      const now = $('#installNow', root);
+      if (now) now.addEventListener('click', nativeInstallPrompt);
+      $('#installClose', root).addEventListener('click', closeDrawer);
+    },
+  });
+}
+
+async function nativeInstallPrompt() {
+  if (!installEvent) return toast('المتصفح مش بيدعم التثبيت المباشر — اتبع الخطوات');
+  const ev = installEvent;
+  installEvent = null;
+  try {
+    ev.prompt();
+    await Promise.race([ev.userChoice, new Promise((r) => setTimeout(r, 1500))]);
+  } catch (e) {
+    console.warn('install prompt', e);
+  }
+  renderSidebar();
+}
+
+function promptInstall() {
+  openInstallDrawer();
+}
+
+function registerSW() {
+  if (!('serviceWorker' in navigator)) return;
+  const secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  if (!secure) return;
+  navigator.serviceWorker.register('./sw.js').then(() => { swReady = true; }).catch((e) => console.warn('sw', e));
+}
+
+// ================= نظرة الشغل الحقيقي =================
+function openLiveWork() {
+  if (!FEED) return openDrawer('الشغل الحقيقي', 'مش متحمّل', '<p class="empty">ملف الشغل الحقيقي مش متحمّل — اتأكد إن data/workfeed.json موجود ومتاح.</p>');
+  const sum = WF.summary(FEED, S);
+  const cards = FEED.workstreams.map((ws) => {
+    const dept = (S.departments || []).find((d) => d.name === ws.dept);
+    const items = liveTasks().filter((t) => t.workstreamId === ws.id);
+    return `<div class="section"><h4>${esc(ws.name)} <span class="sub">${esc(ws.area)}</span></h4>
+      <div class="meta" style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip">${esc(dept ? dept.name : ws.dept || 'من غير قسم')}</span><span class="chip">${items.filter((t) => t.status !== 'done').length} مفتوح</span>${ws.asOf ? `<span class="chip">آخر تأكيد: ${esc(fmtDate(ws.asOf))}</span>` : ''}</div>
+      <div class="plan-list">${items.map((t) => `<div class="plan-item" data-live="${esc(t.id)}"><div class="grow"><div class="plan-title">${esc(t.title)}</div><div class="meta"><span class="chip">${esc(liveStateLabel(t.liveState))}</span><span class="chip">${esc(t.source)}</span></div></div></div>`).join('') || '<p class="empty">مفيش بنود</p>'}</div>
+    </div>`;
+  }).join('');
+  openDrawer('الشغل الحقيقي', `${sum.workstreams} مسار · ${sum.open} مفتوح · ${sum.blocked} متوقف`, `
+    <p class="note">${esc(feedStamp())}<br>البنود دي بتتقرا من data/workfeed.json — مش مكتوبة بالإيد جوه التطبيق، ومفيش ليها تسليم أو تعديل هنا.</p>
+    ${cards}
+  `, { wide: true, after(root) { $$('[data-live]', root).forEach((b) => b.addEventListener('click', () => openLiveTask(b.dataset.live))); } });
+}
+
 // ---------------- تشغيل ----------------
 function setLayoutEdit(on) {
   layoutEdit = !!on;
@@ -1271,7 +1828,7 @@ async function init3D() {
       onOpenBoard: () => openBoard({ type: 'all' }),
       onLayoutChange: () => persist(),
     });
-    office.update(S);
+    office.update(officeState());
     office.setLayoutEdit(layoutEdit);
   } catch (err) {
     console.error('3D', err);
@@ -1286,6 +1843,8 @@ function wireTopbar() {
     setView(b.dataset.view);
   }));
   $('#btnToday').addEventListener('click', openToday);
+  const sd = $('#btnStartDay');
+  if (sd) sd.addEventListener('click', () => (currentPlan() ? openDayPlan() : openStartDayIntro()));
   $('#btnClearDemo').addEventListener('click', async () => {
     if (!confirm('تمسح البيانات التجريبية؟')) return;
     await DB.clearDemoData(S); toast('اتمسحت');
@@ -1297,12 +1856,26 @@ function wireTopbar() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
 }
 
+async function loadFeed() {
+  try {
+    FEED = await WF.loadWorkfeed();
+  } catch (e) {
+    FEED = null;
+    console.warn('workfeed', e);
+  }
+  if (ME) renderAll();
+}
+
 function boot() {
   wireAuth();
   wireTopbar();
+  wireInstall();
+  registerSW();
+  window.addEventListener('hashchange', routeFromHash);
   const narrow = window.matchMedia('(max-width: 820px)').matches;
   if (narrow) setView('2d');
   init3D().then(() => { if (narrow) setView('2d'); });
+  loadFeed();
   bootAuth();
 }
 

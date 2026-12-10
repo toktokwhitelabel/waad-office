@@ -1,0 +1,24 @@
+{
+  "id": "/waad-office/",
+  "name": "شركة الوعد — إدارة الشركة",
+  "short_name": "شركة الوعد",
+  "description": "مكتب شركة الوعد: الفريق والمهام والشغل الحقيقي وأرقام الشركة",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#071a14",
+  "theme_color": "#0b2b22",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "لوحة النهاردة", "short_name": "النهاردة", "url": "./#today" },
+    { "name": "لوحة المهام", "short_name": "المهام", "url": "./#tasks" }
+  ]
+}

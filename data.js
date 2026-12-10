@@ -132,7 +132,7 @@ export async function createMemberDoc(user, name, extra = {}) {
 
 // ---------- تحميل البيانات ----------
 export function subscribeOffice(cb, opts) {
-  const state = { members: [], departments: [], projects: [], tasks: [], handoffs: [], leads: [], quotes: [], invoices: [], contracts: [], invites: [], profile: null, layout: DEFAULT_LAYOUT };
+  const state = { members: [], departments: [], projects: [], tasks: [], handoffs: [], leads: [], quotes: [], invoices: [], contracts: [], invites: [], profile: null, meta: {}, layout: DEFAULT_LAYOUT };
   const unsubs = [];
   const emit = () => cb(JSON.parse(JSON.stringify(state)));
   const scoped = opts && opts.memberOnly;
@@ -149,6 +149,7 @@ export function subscribeOffice(cb, opts) {
   const unMeta = onSnapshot(doc(db, ...META_DOC), (snap) => {
     if (snap.exists() && snap.data().layout) state.layout = snap.data().layout;
     if (snap.exists() && snap.data().profile) state.profile = snap.data().profile;
+    if (snap.exists()) state.meta = snap.data();
     emit();
   }, () => {});
   unsubs.push(unMeta);
@@ -195,6 +196,11 @@ export async function saveDoc(colKey, entity) {
 export async function removeDoc(colKey, id) {
   await deleteDoc(doc(db, COLLECTIONS[colKey], id));
 }
+// إعدادات مشتركة (خطة اليوم، أرقام الشركة، آخر تقرير) — كلها في وثيقة واحدة
+export async function saveMeta(partial) {
+  await setDoc(doc(db, ...META_DOC), partial, { merge: true });
+}
+
 export async function saveProfile(profile) {
   await setDoc(doc(db, ...META_DOC), { profile }, { merge: true });
 }

@@ -729,6 +729,14 @@ export function createOffice(container, opts = {}) {
     groups.props.add(rec);
   }
 
+  // أرقام مختصرة تفضل مقروءة على شاشة المكتب
+  function shortMoney(v) {
+    const n = Number(v) || 0;
+    if (n >= 1000000) return (n / 1000000).toFixed(n % 1000000 === 0 ? 0 : 1) + ' مليون';
+    if (n >= 1000) return Math.round(n / 1000) + ' ألف';
+    return n ? String(n) : '—';
+  }
+
   function updateScreens() {
     if (!state) return;
     const tasks = state.tasks || [];
@@ -738,15 +746,21 @@ export function createOffice(container, opts = {}) {
     const dueToday = open.filter((t) => t.due === today);
     const review = open.filter((t) => t.status === 'review');
     const ownerTasks = open.filter((t) => t.needsOwner);
+    const m = state.metrics || null;
+    const feed = state.feed || null;
 
     if (numbersScreen) {
+      const income = m && m.income && m.income.total > 0 ? shortMoney(m.income.total) : '—';
+      const clients = m && m.clients && m.clients.count > 0 ? m.clients.count : '—';
+      const subs = m && m.subs && m.subs.count != null ? m.subs.count : '—';
       numbersScreen.userData.paint({
         cards: [
-          { label: 'مشاريع', value: (state.projects || []).length, color: '#cfe6ff', tone: 'rgba(120,190,255,0.7)' },
-          { label: 'مهام مفتوحة', value: open.length, color: '#9df0cd', tone: 'rgba(63,174,134,0.8)' },
-          { label: 'متأخرات', value: late.length, color: '#ff9f8a', tone: 'rgba(226,96,74,0.8)' },
+          { label: 'دخل الشهر', value: income, color: '#cfe6ff', tone: 'rgba(120,190,255,0.7)' },
+          { label: 'عملاء', value: clients, color: '#9df0cd', tone: 'rgba(63,174,134,0.8)' },
+          { label: 'اشتراكات نشطة', value: subs, color: '#e2c766', tone: 'rgba(201,162,39,0.8)' },
         ],
-        foot: 'النهاردة ' + dueToday.length + ' مهمة · بانتظار المراجعة ' + review.length + ' · مستني قرار المالك ' + ownerTasks.length,
+        foot: (feed ? 'شغل حقيقي: ' + feed.workstreams + ' مسار · ' + feed.open + ' بند مفتوح · ' + feed.blocked + ' متوقف' : 'النهاردة ' + dueToday.length + ' مهمة')
+          + ' · متأخرات ' + late.length + ' · مراجعة ' + review.length,
       });
     }
 
