@@ -3,21 +3,21 @@
    لما الهوية الجديدة تجهز: بدّل قيم المتغيرات تحت، مفيش حاجة تانية تتغير.
    ============================================================ */
 :root {
-  --waad-bg: #071a14;
-  --waad-bg-2: #0b2b22;
-  --waad-surface: #0f352a;
-  --waad-surface-2: #123f31;
-  --waad-gold: #c9a227;
-  --waad-gold-soft: #e2b04a;
-  --waad-green: #37d39b;
-  --waad-text: #e8f2ec;
-  --waad-text-dim: #9db3a9;
-  --waad-line: rgba(201, 162, 39, 0.28);
-  --waad-danger: #e2604a;
+  --waad-bg: #0A1220;
+  --waad-bg-2: #101D31;
+  --waad-surface: #14273B;
+  --waad-surface-2: #17293E;
+  --waad-gold: #00AEEF;
+  --waad-gold-soft: #6FD6F7;
+  --waad-green: #00AEEF;
+  --waad-text: #E8EEF6;
+  --waad-text-dim: #8C99A8;
+  --waad-line: rgba(0,174,239, 0.28);
+  --waad-danger: #E2604A;
   --waad-doc-bg: #ffffff;
-  --waad-doc-text: #12211b;
-  --waad-doc-line: #d8e2dc;
-  --waad-doc-dim: #5b6b63;
+  --waad-doc-text: #0C1626;
+  --waad-doc-line: #DCE4EC;
+  --waad-doc-dim: #8C99A8;
   --waad-logo: url('assets/waad-mark-light.svg');
   --waad-lockup: url('assets/waad-lockup-light.svg');
 }
@@ -27,7 +27,7 @@ body { background: var(--waad-bg); color: var(--waad-text); }
 .logo { background: var(--waad-bg-2); color: var(--waad-gold); border-color: var(--waad-line); }
 .brand-name { color: var(--waad-text); }
 .brand-sub { color: var(--waad-text-dim); }
-.btn.gold { background: var(--waad-gold); color: #08150f; }
+.btn.gold { background: var(--waad-gold); color: #08101C; }
 .btn.gold:hover { background: var(--waad-gold-soft); }
 
 /* درج أوسع للمستندات */
@@ -59,7 +59,7 @@ body { background: var(--waad-bg); color: var(--waad-text); }
 .doc-label { font-size: 0.72rem; color: var(--waad-doc-dim); }
 .doc-table { width: 100%; border-collapse: collapse; margin-block-end: 10px; }
 .doc-table th, .doc-table td { border: 1px solid var(--waad-doc-line); padding: 6px 8px; text-align: start; font-size: 0.85rem; }
-.doc-table th { background: #f2f7f4; }
+.doc-table th { background: #F4F7FA; }
 .doc-total { text-align: end; font-size: 1rem; margin-block-end: 10px; }
 .doc-notes { font-size: 0.85rem; display: grid; gap: 4px; margin-block-end: 10px; }
 .doc-foot { border-block-start: 1px solid var(--waad-doc-line); padding-block-start: 8px; font-size: 0.75rem; color: var(--waad-doc-dim); }
@@ -70,26 +70,26 @@ body { background: var(--waad-bg); color: var(--waad-text); }
 .doc-logo { width: 40px; height: 40px; flex: 0 0 auto; background: var(--waad-logo) center/contain no-repeat; display: inline-block; }
 .doc-signs { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-block-start: 16px; }
 .doc-sign { font-size: 0.8rem; }
-.sign-line { border-block-end: 1px solid #9aa8a1; height: 26px; margin-block-end: 5px; }
+.sign-line { border-block-end: 1px solid #8C99A8; height: 26px; margin-block-end: 5px; }
 .sign-name { font-weight: 700; }
 .sign-date { color: var(--waad-doc-dim); font-size: 0.72rem; }
 
 /* معاينة الطباعة */
-.print-preview { position: fixed; inset: 0; background: #0b2b22; z-index: 200; overflow: auto; display: flex; flex-direction: column; align-items: center; padding: 14px; }
+.print-preview { position: fixed; inset: 0; background: #101D31; z-index: 200; overflow: auto; display: flex; flex-direction: column; align-items: center; padding: 14px; }
 .pp-bar { display: flex; gap: 10px; margin-block-end: 12px; }
-.pp-sheet { background: #fff; width: min(820px, 100%); padding: 26px; border-radius: 4px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+.pp-sheet { background: #ffffff; width: min(820px, 100%); padding: 26px; border-radius: 4px; box-shadow: 0 10px 40px rgba(7,13,22,.5); }
 
 /* بنود الاتفاقية */
 .doc-clause { margin-block-end: 10px; }
 .doc-clause-h { font-weight: 800; font-size: 0.9rem; color: var(--waad-bg-2); margin-block-end: 3px; }
 .doc-clause-b { font-size: 0.84rem; line-height: 1.6; }
-.doc-blank { border-block-end: 1px dotted #9aa8a1; height: 16px; margin-block-start: 4px; }
+.doc-blank { border-block-end: 1px dotted #8C99A8; height: 16px; margin-block-start: 4px; }
 
 /* بروفايل الشركة */
 .doc-tagline { font-size: 1rem; font-weight: 700; color: var(--waad-bg-2); margin-block-end: 10px; }
 .doc-list { margin: 4px 0 12px; padding-inline-start: 20px; font-size: 0.85rem; }
 .doc-list li { margin-block-end: 3px; }
-.tpl-body { white-space: pre-wrap; font-family: inherit; font-size: 0.8rem; background: #0a231b; border: 1px solid var(--waad-line); border-radius: 8px; padding: 10px; margin: 6px 0; color: var(--waad-text); max-height: 190px; overflow: auto; }
+.tpl-body { white-space: pre-wrap; font-family: inherit; font-size: 0.8rem; background: #0C1626; border: 1px solid var(--waad-line); border-radius: 8px; padding: 10px; margin: 6px 0; color: var(--waad-text); max-height: 190px; overflow: auto; }
 a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 
 /* الطباعة / PDF من المتصفح: بيطبع المستند لوحده */
