@@ -2,7 +2,7 @@
 // بيخلي التطبيق يفتح من الشاشة الرئيسية ويشتغل (بشكل محدود) لو النت قطع.
 // البيانات نفسها (Firestore) بتحتاج نت — اللي بيشتغل أوفلاين هو هيكل التطبيق وآخر نسخة اتعرضت.
 
-const VERSION = 'waad-office-v4';
+const VERSION = 'waad-office-v5';
 const SHELL = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const SHELL = [
   './app.js',
   './quote.js',
   './quote.css',
+  './theme-navy.css',
   './data.js',
   './workfeed.js',
   './office3d.js',
