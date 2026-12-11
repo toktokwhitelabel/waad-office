@@ -8,9 +8,9 @@ const ZONE_D = 3.4;
 const FLOOR_W = 32;
 const FLOOR_D = 26;
 
-const GOLD = 0xc9a227;
-const GREEN_DARK = 0x0b2b22;
-const GREEN_FLOOR = 0x11402f;
+const GOLD = 0x00aeef;
+const GREEN_DARK = 0x101d31;
+const GREEN_FLOOR = 0x0b6fa8;
 
 const FONT = '"Segoe UI", system-ui, "Noto Naskh Arabic", Tahoma, sans-serif';
 
@@ -26,10 +26,10 @@ function roundRect(ctx, x, y, w, h, r) {
 
 function makeLabel(text, opts = {}) {
   const {
-    bg = 'rgba(8,26,20,0.9)',
-    color = '#f4ecda',
+    bg = 'rgba(10,18,32,0.9)',
+    color = '#E8EEF6',
     fontSize = 44,
-    border = 'rgba(201,162,39,0.9)',
+    border = 'rgba(0,174,239,0.9)',
     worldHeight = 0.42,
   } = opts;
 
@@ -109,19 +109,19 @@ function makeScreenMesh(w, h, draw) {
   return mesh;
 }
 
-const PRESENCE_COLORS = { online: '#37d39b', available: '#3fae86', busy: '#e2974a', away: '#8a94a6', offline: '#5b6b63' };
+const PRESENCE_COLORS = { online: '#00AEEF', available: '#00AEEF', busy: '#E2A15C', away: '#C9D2DC', offline: '#8C99A8' };
 
 function makeAvatar(member, color) {
   const group = new THREE.Group();
   group.userData.memberId = member.id;
 
   const hash = Array.from(String(member.id || member.name || 'x')).reduce((a, c) => a + c.charCodeAt(0), 0);
-  const shades = ['#1d6450', '#20594b', '#1a5a52', '#25614a', '#1e5f58'];
+  const shades = ['#17293E', '#17293E', '#17293E', '#17293E', '#17293E'];
   const shade = shades[hash % shades.length];
   const pose = hash % 3;
-  const skin = new THREE.MeshStandardMaterial({ color: 0xf0cfae, roughness: 0.72, metalness: 0.02 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xc9d2dc, roughness: 0.72, metalness: 0.02 });
   const bodyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(shade), roughness: 0.55, metalness: 0.1, envMapIntensity: 0.7 });
-  const trouserMat = new THREE.MeshStandardMaterial({ color: 0x14302a, roughness: 0.9 });
+  const trouserMat = new THREE.MeshStandardMaterial({ color: 0x101d31, roughness: 0.9 });
 
   [-1, 1].forEach((side) => {
     const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.24, 4, 10), trouserMat);
@@ -129,7 +129,7 @@ function makeAvatar(member, color) {
     leg.castShadow = true;
     leg.userData.memberId = member.id;
     group.add(leg);
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.07, 0.24), new THREE.MeshStandardMaterial({ color: 0x0d211c, roughness: 0.7 }));
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.07, 0.24), new THREE.MeshStandardMaterial({ color: 0x0c1626, roughness: 0.7 }));
     shoe.position.set(side * 0.1, 0.035, 0.03);
     group.add(shoe);
   });
@@ -175,14 +175,14 @@ function makeAvatar(member, color) {
 
   const hair = new THREE.Mesh(
     new THREE.SphereGeometry(0.232, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.62),
-    new THREE.MeshStandardMaterial({ color: 0x241a14, roughness: 0.85 })
+    new THREE.MeshStandardMaterial({ color: 0x1a2436, roughness: 0.85 })
   );
   hair.position.y = 1.355;
   hair.rotation.x = -0.16;
   hair.userData.memberId = member.id;
   group.add(hair);
 
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.028, 8, 20), new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.35, metalness: 0.8 }));
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.028, 8, 20), new THREE.MeshStandardMaterial({ color: 0x00aeef, roughness: 0.35, metalness: 0.8 }));
   collar.rotation.x = Math.PI / 2;
   collar.position.y = 1.14;
   group.add(collar);
@@ -193,9 +193,9 @@ function makeAvatar(member, color) {
     c.width = c.height = 128;
     const x = c.getContext('2d');
     const g = x.createRadialGradient(64, 64, 4, 64, 64, 62);
-    g.addColorStop(0, 'rgba(0,0,0,0.55)');
-    g.addColorStop(0.55, 'rgba(0,0,0,0.22)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
+    g.addColorStop(0, 'rgba(7,13,22,0.55)');
+    g.addColorStop(0.55, 'rgba(7,13,22,0.22)');
+    g.addColorStop(1, 'rgba(7,13,22,0)');
     x.fillStyle = g; x.fillRect(0, 0, 128, 128);
     return new THREE.CanvasTexture(c);
   }
@@ -209,7 +209,7 @@ function makeAvatar(member, color) {
 
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(0.42, 0.52, 30),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(PRESENCE_COLORS[member.presence] || '#5b6b63'), transparent: true, opacity: 0.95, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(PRESENCE_COLORS[member.presence] || '#8C99A8'), transparent: true, opacity: 0.95, side: THREE.DoubleSide })
   );
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.02;
@@ -225,7 +225,7 @@ function makeAvatar(member, color) {
   group.add(hit);
 
   const firstName = (member.name || '').split(' ')[0];
-  const label = makeLabel(firstName, { fontSize: 34, worldHeight: 0.26, bg: 'rgba(6,22,17,0.82)', border: 'rgba(201,162,39,0.75)' });
+  const label = makeLabel(firstName, { fontSize: 34, worldHeight: 0.26, bg: 'rgba(8,16,28,0.82)', border: 'rgba(0,174,239,0.75)' });
   label.position.y = 1.95;
   group.add(label);
   group.userData.nameLabel = label;
@@ -233,9 +233,9 @@ function makeAvatar(member, color) {
   const status = makeLabel('متاح', {
     fontSize: 30,
     worldHeight: 0.26,
-    bg: 'rgba(12,40,31,0.92)',
-    color: '#9df0cd',
-    border: 'rgba(201,162,39,0.55)',
+    bg: 'rgba(12,22,38,0.92)',
+    color: '#6FD6F7',
+    border: 'rgba(0,174,239,0.55)',
   });
   status.position.y = 1.66;
   group.add(status);
@@ -259,7 +259,7 @@ export function createOffice(container, opts = {}) {
   if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x0b2b21, 46, 120);
+  scene.fog = new THREE.Fog(0x101d31, 46, 120);
 
   // بيئة انعكاسات (سقف مضيء + أرضية داكنة) — بتخلي الزجاج والمعدن يبان فيهم عمق حقيقي
   function makeEnvTexture() {
@@ -267,21 +267,21 @@ export function createOffice(container, opts = {}) {
     c.width = 1024; c.height = 512;
     const x = c.getContext('2d');
     const g = x.createLinearGradient(0, 0, 0, 512);
-    g.addColorStop(0, '#f6faf5');
-    g.addColorStop(0.16, '#cfe3d6');
-    g.addColorStop(0.4, '#2c5a49');
-    g.addColorStop(0.62, '#123a2c');
-    g.addColorStop(1, '#061a14');
+    g.addColorStop(0, '#E8EEF6');
+    g.addColorStop(0.16, '#E8EEF6');
+    g.addColorStop(0.4, '#17293E');
+    g.addColorStop(0.62, '#17293E');
+    g.addColorStop(1, '#0A1220');
     x.fillStyle = g; x.fillRect(0, 0, 1024, 512);
     for (let i = 0; i < 5; i++) {
       const lg = x.createLinearGradient(0, 8 + i * 13, 0, 44 + i * 13);
-      lg.addColorStop(0, 'rgba(255,247,225,0.9)');
-      lg.addColorStop(1, 'rgba(255,247,225,0)');
+      lg.addColorStop(0, 'rgba(242,247,252,0.9)');
+      lg.addColorStop(1, 'rgba(242,247,252,0)');
       x.fillStyle = lg; x.fillRect(0, 8 + i * 13, 1024, 36);
     }
     const gg = x.createRadialGradient(512, 296, 20, 512, 296, 520);
-    gg.addColorStop(0, 'rgba(201,162,39,0.30)');
-    gg.addColorStop(1, 'rgba(201,162,39,0)');
+    gg.addColorStop(0, 'rgba(0,174,239,0.30)');
+    gg.addColorStop(1, 'rgba(0,174,239,0)');
     x.fillStyle = gg; x.fillRect(0, 0, 1024, 512);
     const tex = new THREE.CanvasTexture(c);
     tex.mapping = THREE.EquirectangularReflectionMapping;
@@ -312,9 +312,9 @@ export function createOffice(container, opts = {}) {
   applyCamera();
 
   // ---------- إضاءة: مفتاح دافي + هالة خضرا + ريم بارد ----------
-  scene.add(new THREE.HemisphereLight(0xf2f8ff, 0x0d2f24, 0.95));
-  scene.add(new THREE.AmbientLight(0x9fe6c8, 0.1));
-  const dir = new THREE.DirectionalLight(0xfff8ea, 2.35);
+  scene.add(new THREE.HemisphereLight(0xf2f7fc, 0x101d31, 0.95));
+  scene.add(new THREE.AmbientLight(0x6fd6f7, 0.1));
+  const dir = new THREE.DirectionalLight(0xf2f7fc, 2.35);
   dir.position.set(13, 21, 15);
   dir.castShadow = true;
   dir.shadow.mapSize.set(isPhone ? 1024 : 2048, isPhone ? 1024 : 2048);
@@ -330,16 +330,16 @@ export function createOffice(container, opts = {}) {
   const rim = new THREE.DirectionalLight(0xbcdcff, 0.7);
   rim.position.set(-16, 11, -16);
   scene.add(rim);
-  const warmFront = new THREE.PointLight(0xffd9a0, 55, 32, 2);
+  const warmFront = new THREE.PointLight(0xc9d2dc, 55, 32, 2);
   warmFront.position.set(0, 5, 7.5);
   scene.add(warmFront);
-  const warmBack = new THREE.PointLight(0xffd39a, 42, 30, 2);
+  const warmBack = new THREE.PointLight(0xc9d2dc, 42, 30, 2);
   warmBack.position.set(0, 5, -8);
   scene.add(warmBack);
-  const sideGlow = new THREE.PointLight(0xbfe9d2, 26, 26, 2);
+  const sideGlow = new THREE.PointLight(0x6fd6f7, 26, 26, 2);
   sideGlow.position.set(-12, 4.2, 0);
   scene.add(sideGlow);
-  const sideGlow2 = new THREE.PointLight(0xffe2ae, 26, 26, 2);
+  const sideGlow2 = new THREE.PointLight(0xc9d2dc, 26, 26, 2);
   sideGlow2.position.set(12, 4.2, 0);
   scene.add(sideGlow2);
 
@@ -348,18 +348,18 @@ export function createOffice(container, opts = {}) {
     const size = 512;
     const c = document.createElement('canvas'); c.width = c.height = size;
     const x = c.getContext('2d');
-    x.fillStyle = '#164434'; x.fillRect(0, 0, size, size);
+    x.fillStyle = '#17293E'; x.fillRect(0, 0, size, size);
     for (let i = 0; i < 2400; i++) {
       const a = Math.random();
-      x.fillStyle = a > 0.5 ? 'rgba(255,255,255,0.022)' : 'rgba(0,0,0,0.05)';
+      x.fillStyle = a > 0.5 ? 'rgba(242,247,252,0.022)' : 'rgba(7,13,22,0.05)';
       x.beginPath(); x.arc(Math.random() * size, Math.random() * size, Math.random() * 2.4 + 0.4, 0, 7); x.fill();
     }
-    x.strokeStyle = 'rgba(0,0,0,0.42)'; x.lineWidth = 4;
+    x.strokeStyle = 'rgba(7,13,22,0.42)'; x.lineWidth = 4;
     [0, size / 2].forEach((p) => {
       x.beginPath(); x.moveTo(p, 0); x.lineTo(p, size); x.stroke();
       x.beginPath(); x.moveTo(0, p); x.lineTo(size, p); x.stroke();
     });
-    x.strokeStyle = 'rgba(201,162,39,0.14)'; x.lineWidth = 1.4;
+    x.strokeStyle = 'rgba(0,174,239,0.14)'; x.lineWidth = 1.4;
     [size / 2, size - 3].forEach((p) => {
       x.beginPath(); x.moveTo(p, 0); x.lineTo(p, size); x.stroke();
       x.beginPath(); x.moveTo(0, p); x.lineTo(size, p); x.stroke();
@@ -372,7 +372,7 @@ export function createOffice(container, opts = {}) {
 
     const rc = document.createElement('canvas'); rc.width = rc.height = 256;
     const rx = rc.getContext('2d');
-    rx.fillStyle = '#8d8d8d'; rx.fillRect(0, 0, 256, 256);
+    rx.fillStyle = '#8C99A8'; rx.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 300; i++) {
       const v = 90 + Math.random() * 120;
       rx.fillStyle = `rgba(${v},${v},${v},0.5)`;
@@ -387,7 +387,7 @@ export function createOffice(container, opts = {}) {
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(FLOOR_W, FLOOR_D),
     new THREE.MeshStandardMaterial({
-      color: 0xffffff,
+      color: 0xf2f7fc,
       map: floorMaps.map,
       roughnessMap: floorMaps.rough,
       roughness: 0.72,
@@ -399,7 +399,7 @@ export function createOffice(container, opts = {}) {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  const grid = new THREE.GridHelper(FLOOR_W, 16, GOLD, 0x1c5b45);
+  const grid = new THREE.GridHelper(FLOOR_W, 16, GOLD, 0x17293e);
   grid.material.opacity = 0.05;
   grid.material.transparent = true;
   grid.position.y = 0.004;
@@ -495,12 +495,12 @@ export function createOffice(container, opts = {}) {
   }
 
   const STATUS_STYLE = {
-    meeting: { bg: 'rgba(24,74,120,0.95)', color: '#cfe6ff', border: 'rgba(120,190,255,0.8)' },
-    walking: { bg: 'rgba(18,58,44,0.95)', color: '#9df0cd', border: 'rgba(201,162,39,0.7)' },
-    working: { bg: 'rgba(16,64,46,0.95)', color: '#9df0cd', border: 'rgba(63,174,134,0.9)' },
-    busy: { bg: 'rgba(84,52,16,0.95)', color: '#ffd9a3', border: 'rgba(226,151,74,0.9)' },
-    away: { bg: 'rgba(30,44,40,0.95)', color: '#c3d0cb', border: 'rgba(138,148,166,0.8)' },
-    idle: { bg: 'rgba(12,40,31,0.92)', color: '#9df0cd', border: 'rgba(201,162,39,0.55)' },
+    meeting: { bg: 'rgba(24,74,120,0.95)', color: '#CFE6FF', border: 'rgba(120,190,255,0.8)' },
+    walking: { bg: 'rgba(23,41,62,0.95)', color: '#6FD6F7', border: 'rgba(0,174,239,0.7)' },
+    working: { bg: 'rgba(23,41,62,0.95)', color: '#6FD6F7', border: 'rgba(0,174,239,0.9)' },
+    busy: { bg: 'rgba(22,40,63,0.95)', color: '#F6D3B8', border: 'rgba(226,161,92,0.9)' },
+    away: { bg: 'rgba(16,29,49,0.95)', color: '#8C99A8', border: 'rgba(201,210,220,0.8)' },
+    idle: { bg: 'rgba(12,22,38,0.92)', color: '#6FD6F7', border: 'rgba(0,174,239,0.55)' },
   };
 
   function homeSpotFor(member, indexInDept) {
@@ -538,14 +538,14 @@ export function createOffice(container, opts = {}) {
   // ديكور المكتب: نوافذ مدينة، كوافات إضاءة، صالة، مكتبة، نباتات، لمبات معلّقة
   function buildAmbience() {
     const amb = groups.ambience;
-    const dark = new THREE.MeshStandardMaterial({ color: 0x0e2f24, roughness: 0.85, metalness: 0.05 });
-    const wood = new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.5, metalness: 0.05 });
-    const metal = new THREE.MeshStandardMaterial({ color: 0xb9c2bd, roughness: 0.25, metalness: 0.9, envMapIntensity: 1.3 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.28, metalness: 0.92, envMapIntensity: 1.4 });
-    const fabric = new THREE.MeshStandardMaterial({ color: 0x1d5a45, roughness: 0.96 });
-    const glow = new THREE.MeshStandardMaterial({ color: 0xfff4dc, emissive: 0xffe9bd, emissiveIntensity: 1.5, roughness: 0.6 });
-    const plantMat = new THREE.MeshStandardMaterial({ color: 0x2f7d55, roughness: 0.9 });
-    const potMat = new THREE.MeshStandardMaterial({ color: 0x8a6a3f, roughness: 0.85 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x101d31, roughness: 0.85, metalness: 0.05 });
+    const wood = new THREE.MeshStandardMaterial({ color: 0x2a3a50, roughness: 0.5, metalness: 0.05 });
+    const metal = new THREE.MeshStandardMaterial({ color: 0xe8eef6, roughness: 0.25, metalness: 0.9, envMapIntensity: 1.3 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0x00aeef, roughness: 0.28, metalness: 0.92, envMapIntensity: 1.4 });
+    const fabric = new THREE.MeshStandardMaterial({ color: 0x17293e, roughness: 0.96 });
+    const glow = new THREE.MeshStandardMaterial({ color: 0xf2f7fc, emissive: 0xc9d2dc, emissiveIntensity: 1.5, roughness: 0.6 });
+    const plantMat = new THREE.MeshStandardMaterial({ color: 0x24506b, roughness: 0.9 });
+    const potMat = new THREE.MeshStandardMaterial({ color: 0x35475f, roughness: 0.85 });
 
     const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, cast = false) => {
       const m = new THREE.Mesh(geo, mat);
@@ -568,10 +568,10 @@ export function createOffice(container, opts = {}) {
     const cityC = document.createElement('canvas'); cityC.width = cw; cityC.height = ch;
     const cx = cityC.getContext('2d');
     const sky = cx.createLinearGradient(0, 0, 0, ch);
-    sky.addColorStop(0, '#cfe4f4');
-    sky.addColorStop(0.45, '#a9c9df');
-    sky.addColorStop(0.75, '#8fb4cb');
-    sky.addColorStop(1, '#7ea6bd');
+    sky.addColorStop(0, '#E8EEF6');
+    sky.addColorStop(0.45, '#A9C9DF');
+    sky.addColorStop(0.75, '#8FB4CB');
+    sky.addColorStop(1, '#7EA6BD');
     cx.fillStyle = sky; cx.fillRect(0, 0, cw, ch);
     for (let i = 0; i < 46; i++) {
       const bw = 14 + Math.random() * 44;
@@ -582,7 +582,7 @@ export function createOffice(container, opts = {}) {
       for (let wy = ch - bh + 8; wy < ch - 8; wy += 12) {
         for (let wx = bx + 5; wx < bx + bw - 5; wx += 9) {
           if (Math.random() > 0.55) {
-            cx.fillStyle = Math.random() > 0.6 ? 'rgba(255,255,255,0.9)' : 'rgba(214,236,250,0.75)';
+            cx.fillStyle = Math.random() > 0.6 ? 'rgba(242,247,252,0.9)' : 'rgba(242,247,252,0.75)';
             cx.fillRect(wx, wy, 3.4, 4.6);
           }
         }
@@ -590,14 +590,14 @@ export function createOffice(container, opts = {}) {
     }
     const cityTex = new THREE.CanvasTexture(cityC);
     if ('colorSpace' in cityTex) cityTex.colorSpace = THREE.SRGBColorSpace;
-    const cityMat = new THREE.MeshStandardMaterial({ color: 0x0a2028, emissive: 0xffffff, emissiveMap: cityTex, emissiveIntensity: 1.9, roughness: 0.35, metalness: 0.2 });
+    const cityMat = new THREE.MeshStandardMaterial({ color: 0x0a2028, emissive: 0xf2f7fc, emissiveMap: cityTex, emissiveIntensity: 1.9, roughness: 0.35, metalness: 0.2 });
     const winH = 1.75, winW = 27;
     const win = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), cityMat);
     win.position.set(0, 2.05, -FLOOR_D / 2 + 0.16);
     amb.add(win);
     const glassPane = new THREE.Mesh(
       new THREE.PlaneGeometry(winW, winH),
-      new THREE.MeshPhysicalMaterial({ color: 0xe8f6ff, transparent: true, opacity: 0.1, roughness: 0.04, metalness: 0, transmission: 0.8, thickness: 0.3 })
+      new THREE.MeshPhysicalMaterial({ color: 0xf2f7fc, transparent: true, opacity: 0.1, roughness: 0.04, metalness: 0, transmission: 0.8, thickness: 0.3 })
     );
     glassPane.position.set(0, 2.05, -FLOOR_D / 2 + 0.2);
     amb.add(glassPane);
@@ -613,7 +613,7 @@ export function createOffice(container, opts = {}) {
     add(new THREE.BoxGeometry(0.16, 0.09, FLOOR_D - 1), glow, FLOOR_W / 2 - 0.35, 3.1, 0);
 
     // --- لوحات على الحوائط الجانبية ---
-    const artMat = new THREE.MeshStandardMaterial({ color: 0x123c2d, emissive: 0x1d6a4f, emissiveIntensity: 0.35, roughness: 0.5 });
+    const artMat = new THREE.MeshStandardMaterial({ color: 0x16283f, emissive: 0x0b6fa8, emissiveIntensity: 0.35, roughness: 0.5 });
     [-4.5, 1.5, 6.5].forEach((z) => {
       add(new THREE.BoxGeometry(0.1, 1.0, 1.5), artMat, -FLOOR_W / 2 + 0.2, 2.0, z);
       add(new THREE.BoxGeometry(0.12, 1.08, 1.58), goldMat, -FLOOR_W / 2 + 0.16, 2.0, z);
@@ -623,7 +623,7 @@ export function createOffice(container, opts = {}) {
 
     // --- صالة استراحة: كنبة + طربيزة + أباجورة ---
     const lx = -12.6, lz = 6.2;
-    add(new THREE.PlaneGeometry(5.0, 3.4), new THREE.MeshStandardMaterial({ color: 0x0a2a20, roughness: 1 }), lx, 0.016, lz, -Math.PI / 2, 0, 0);
+    add(new THREE.PlaneGeometry(5.0, 3.4), new THREE.MeshStandardMaterial({ color: 0x101d31, roughness: 1 }), lx, 0.016, lz, -Math.PI / 2, 0, 0);
     add(new THREE.BoxGeometry(3.2, 0.42, 1.05), fabric, lx, 0.34, lz - 0.6, 0, 0, 0, true);
     add(new THREE.BoxGeometry(3.2, 0.72, 0.22), fabric, lx, 0.78, lz - 1.06, 0, 0, 0, true);
     add(new THREE.BoxGeometry(0.24, 0.6, 1.05), fabric, lx - 1.6, 0.52, lz - 0.6);
@@ -637,7 +637,7 @@ export function createOffice(container, opts = {}) {
     // --- مكتبة على الحيطة اليمين ---
     const bx = FLOOR_W / 2 - 0.9, bz = -5.2;
     add(new THREE.BoxGeometry(0.6, 2.2, 2.6), dark, bx, 1.1, bz, 0, 0, 0, true);
-    const bookColors = [0x8f6b2f, 0x2f6f9e, 0x9e4b3a, 0x3f7a5c, 0xb08a4a, 0x6a5aa0];
+    const bookColors = [0x3b4f6a, 0x2f6f9e, 0x9e4b3a, 0x2f6f9e, 0x435a78, 0x6a5aa0];
     [0.45, 0.95, 1.45, 1.95].forEach((by, si) => {
       add(new THREE.BoxGeometry(0.52, 0.04, 2.44), wood, bx, by, bz);
       for (let k = 0; k < 9; k++) {
@@ -648,7 +648,7 @@ export function createOffice(container, opts = {}) {
     });
 
     // --- مبرّد مياه ---
-    add(new THREE.BoxGeometry(0.5, 1.0, 0.5), new THREE.MeshStandardMaterial({ color: 0xdfe7e3, roughness: 0.5, metalness: 0.2 }), -FLOOR_W / 2 + 1.2, 0.5, 2.4, 0, 0, 0, true);
+    add(new THREE.BoxGeometry(0.5, 1.0, 0.5), new THREE.MeshStandardMaterial({ color: 0xf2f7fc, roughness: 0.5, metalness: 0.2 }), -FLOOR_W / 2 + 1.2, 0.5, 2.4, 0, 0, 0, true);
     add(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 16), new THREE.MeshStandardMaterial({ color: 0x9ed8f0, transparent: true, opacity: 0.75, roughness: 0.2, metalness: 0.1 }), -FLOOR_W / 2 + 1.2, 1.25, 2.4);
 
     // --- نباتات في الأركان ---
@@ -659,8 +659,8 @@ export function createOffice(container, opts = {}) {
 
     // --- مدخل واستقبال: سجادة وممر ذهبي وكراسي انتظار ---
     const L0 = layoutOf();
-    add(new THREE.PlaneGeometry(3.2, 1.5), new THREE.MeshStandardMaterial({ color: 0x0c2b22, roughness: 1 }), 0, 0.018, L0.reception.z + 2.6);
-    add(new THREE.PlaneGeometry(0.9, 6.0), new THREE.MeshStandardMaterial({ color: 0x123c2d, roughness: 0.9 }), 0, 0.017, L0.reception.z + 5.4);
+    add(new THREE.PlaneGeometry(3.2, 1.5), new THREE.MeshStandardMaterial({ color: 0x101d31, roughness: 1 }), 0, 0.018, L0.reception.z + 2.6);
+    add(new THREE.PlaneGeometry(0.9, 6.0), new THREE.MeshStandardMaterial({ color: 0x16283f, roughness: 0.9 }), 0, 0.017, L0.reception.z + 5.4);
     [-1.05, 1.05].forEach((dx) => {
       add(new THREE.BoxGeometry(0.62, 0.09, 0.62), fabric, dx, 0.44, L0.reception.z + 3.1, 0, 0, 0, true);
       add(new THREE.BoxGeometry(0.62, 0.42, 0.1), fabric, dx, 0.66, L0.reception.z + 3.4);
@@ -686,7 +686,7 @@ export function createOffice(container, opts = {}) {
 
       const pad = new THREE.Mesh(
         new THREE.PlaneGeometry(ZONE_W, ZONE_D),
-        new THREE.MeshStandardMaterial({ color: 0x123c2e, transparent: true, opacity: 0.5, roughness: 1 })
+        new THREE.MeshStandardMaterial({ color: 0x14273b, transparent: true, opacity: 0.5, roughness: 1 })
       );
       pad.rotation.x = -Math.PI / 2;
       pad.position.y = 0.012;
@@ -703,19 +703,19 @@ export function createOffice(container, opts = {}) {
       border.position.y = 0.02;
       g.add(border);
 
-      const sign = makeLabel(dept.name, { fontSize: 40, worldHeight: 0.44, border: 'rgba(201,162,39,0.85)', bg: 'rgba(6,22,17,0.92)' });
+      const sign = makeLabel(dept.name, { fontSize: 40, worldHeight: 0.44, border: 'rgba(0,174,239,0.85)', bg: 'rgba(8,16,28,0.92)' });
       sign.position.set(0, 2.02, -ZONE_D / 2 + 0.2);
       g.add(sign);
 
       const post = new THREE.Mesh(
         new THREE.CylinderGeometry(0.04, 0.04, 1.75, 8),
-        new THREE.MeshStandardMaterial({ color: 0x1b5a44, roughness: 0.7 })
+        new THREE.MeshStandardMaterial({ color: 0x17293e, roughness: 0.7 })
       );
       post.position.set(0, 0.87, -ZONE_D / 2 + 0.2);
       g.add(post);
 
-      const deskMat = new THREE.MeshStandardMaterial({ color: 0x1a4c3a, roughness: 0.65 });
-      const screenMat = new THREE.MeshStandardMaterial({ color: 0x0d2b23, roughness: 0.4, metalness: 0.3 });
+      const deskMat = new THREE.MeshStandardMaterial({ color: 0x17293e, roughness: 0.65 });
+      const screenMat = new THREE.MeshStandardMaterial({ color: 0x101d31, roughness: 0.4, metalness: 0.3 });
       [-1.35, 1.35].forEach((dx) => {
         const desk = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.1, 0.72), deskMat);
         desk.position.set(dx, 0.44, -1.05);
@@ -734,16 +734,16 @@ export function createOffice(container, opts = {}) {
         g.add(monitor);
         const monitorGlow = new THREE.Mesh(
           new THREE.PlaneGeometry(0.44, 0.26),
-          new THREE.MeshStandardMaterial({ color: 0x0e3b2c, emissive: 0x2f9d78, emissiveIntensity: 0.85, roughness: 0.4 })
+          new THREE.MeshStandardMaterial({ color: 0x14273b, emissive: 0x00aeef, emissiveIntensity: 0.85, roughness: 0.4 })
         );
         monitorGlow.position.set(dx, 0.68, -1.2);
         monitorGlow.rotation.x = -0.12;
         g.add(monitorGlow);
-        const chair = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.44), new THREE.MeshStandardMaterial({ color: 0x14483a, roughness: 0.9 }));
+        const chair = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.44), new THREE.MeshStandardMaterial({ color: 0x17293e, roughness: 0.9 }));
         chair.position.set(dx, 0.42, -0.62);
         chair.castShadow = true;
         g.add(chair);
-        const chairBack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.07), new THREE.MeshStandardMaterial({ color: 0x14483a, roughness: 0.9 }));
+        const chairBack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.07), new THREE.MeshStandardMaterial({ color: 0x17293e, roughness: 0.9 }));
         chairBack.position.set(dx, 0.6, -0.4);
         chairBack.castShadow = true;
         g.add(chairBack);
@@ -789,7 +789,7 @@ export function createOffice(container, opts = {}) {
 
     const table = new THREE.Mesh(
       new THREE.CylinderGeometry(1.25, 1.25, 0.14, 32),
-      new THREE.MeshStandardMaterial({ color: 0x1f5c48, roughness: 0.5, metalness: 0.15 })
+      new THREE.MeshStandardMaterial({ color: 0x17293e, roughness: 0.5, metalness: 0.15 })
     );
     table.position.y = 0.52;
     table.castShadow = true;
@@ -806,12 +806,12 @@ export function createOffice(container, opts = {}) {
 
     const tableLeg = new THREE.Mesh(
       new THREE.CylinderGeometry(0.16, 0.24, 0.52, 14),
-      new THREE.MeshStandardMaterial({ color: 0x14483a })
+      new THREE.MeshStandardMaterial({ color: 0x17293e })
     );
     tableLeg.position.y = 0.26;
     room.add(tableLeg);
 
-    const chairMat = new THREE.MeshStandardMaterial({ color: 0x26694f, roughness: 0.8 });
+    const chairMat = new THREE.MeshStandardMaterial({ color: 0x17293e, roughness: 0.8 });
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
       const cx = Math.cos(a) * 1.95;
@@ -827,36 +827,36 @@ export function createOffice(container, opts = {}) {
     }
 
     meetingScreen = makeScreenMesh(4.4, 2.4, (ctx, w, h, data) => {
-      ctx.fillStyle = '#08211a';
+      ctx.fillStyle = '#0C1626';
       roundRect(ctx, 0, 0, w, h, 18);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(201,162,39,0.85)';
+      ctx.strokeStyle = 'rgba(0,174,239,0.85)';
       ctx.lineWidth = 4;
       roundRect(ctx, 3, 3, w - 6, h - 6, 16);
       ctx.stroke();
 
       ctx.direction = 'rtl';
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#c9a227';
+      ctx.fillStyle = '#00AEEF';
       ctx.font = '700 26px ' + FONT;
       ctx.fillText(data.title || 'مهام النهاردة', w - 26, 44);
-      ctx.fillStyle = '#8fbfae';
+      ctx.fillStyle = '#00AEEF';
       ctx.font = '600 18px ' + FONT;
       ctx.fillText(data.sub || '', w - 26, 74);
 
       let y = 118;
       (data.lines || []).forEach((line) => {
         if (y > h - 30) return;
-        ctx.fillStyle = '#e9f4ee';
+        ctx.fillStyle = '#E8EEF6';
         ctx.font = '600 20px ' + FONT;
         ctx.fillText(line.text, w - 34, y);
-        ctx.fillStyle = line.late ? '#ff9f8a' : '#9df0cd';
+        ctx.fillStyle = line.late ? '#FF9F8A' : '#6FD6F7';
         ctx.font = '700 16px ' + FONT;
         ctx.fillText(line.tag || '', w - 34, y + 22);
         y += 52;
       });
       if (!(data.lines || []).length) {
-        ctx.fillStyle = '#8fbfae';
+        ctx.fillStyle = '#00AEEF';
         ctx.font = '600 20px ' + FONT;
         ctx.fillText('مفيش حاجة مستحقة النهاردة', w - 34, 140);
       }
@@ -866,12 +866,12 @@ export function createOffice(container, opts = {}) {
 
     const screenFrame = new THREE.Mesh(
       new THREE.BoxGeometry(4.55, 2.55, 0.06),
-      new THREE.MeshStandardMaterial({ color: 0x0a2c22, roughness: 0.5 })
+      new THREE.MeshStandardMaterial({ color: 0x101d31, roughness: 0.5 })
     );
     screenFrame.position.set(0, 1.62, -1.74);
     room.add(screenFrame);
 
-    const roomLabel = makeLabel('غرفة الاجتماعات', { fontSize: 40, worldHeight: 0.5, border: '#7fc2ea', bg: 'rgba(8,28,24,0.94)' });
+    const roomLabel = makeLabel('غرفة الاجتماعات', { fontSize: 40, worldHeight: 0.5, border: '#7FC2EA', bg: 'rgba(10,18,32,0.94)' });
     roomLabel.position.set(0, 3.12, -1.6);
     room.add(roomLabel);
 
@@ -886,7 +886,7 @@ export function createOffice(container, opts = {}) {
 
     const panel = new THREE.Mesh(
       new THREE.BoxGeometry(6.2, 3.0, 0.16),
-      new THREE.MeshStandardMaterial({ color: 0x0b2b22, roughness: 0.55 })
+      new THREE.MeshStandardMaterial({ color: 0x101d31, roughness: 0.55 })
     );
     panel.position.y = 1.8;
     panel.castShadow = true;
@@ -902,17 +902,17 @@ export function createOffice(container, opts = {}) {
     board.add(frame);
 
     numbersScreen = makeScreenMesh(5.9, 2.75, (ctx, w, h, data) => {
-      ctx.fillStyle = '#061d16';
+      ctx.fillStyle = '#0A1220';
       roundRect(ctx, 0, 0, w, h, 16);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(201,162,39,0.7)';
+      ctx.strokeStyle = 'rgba(0,174,239,0.7)';
       ctx.lineWidth = 3;
       roundRect(ctx, 3, 3, w - 6, h - 6, 14);
       ctx.stroke();
 
       ctx.direction = 'rtl';
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#c9a227';
+      ctx.fillStyle = '#00AEEF';
       ctx.font = '700 24px ' + FONT;
       ctx.fillText('أرقام شركة الوعد', w - 24, 40);
 
@@ -921,25 +921,25 @@ export function createOffice(container, opts = {}) {
       cards.forEach((c, i) => {
         const x = w - 24 - cw - i * (cw + 14);
         const y = 62;
-        ctx.fillStyle = 'rgba(18,58,44,0.9)';
+        ctx.fillStyle = 'rgba(23,41,62,0.9)';
         roundRect(ctx, x, y, cw, 108, 14);
         ctx.fill();
-        ctx.strokeStyle = c.tone || 'rgba(201,162,39,0.6)';
+        ctx.strokeStyle = c.tone || 'rgba(0,174,239,0.6)';
         ctx.lineWidth = 2;
         roundRect(ctx, x, y, cw, 108, 14);
         ctx.stroke();
 
         ctx.textAlign = 'center';
-        ctx.fillStyle = c.color || '#f4ecda';
+        ctx.fillStyle = c.color || '#E8EEF6';
         ctx.font = '800 44px ' + FONT;
         ctx.fillText(String(c.value), x + cw / 2, y + 58);
-        ctx.fillStyle = '#a9c9bb';
+        ctx.fillStyle = '#E8EEF6';
         ctx.font = '600 17px ' + FONT;
         ctx.fillText(c.label, x + cw / 2, y + 88);
       });
 
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#8fbfae';
+      ctx.fillStyle = '#00AEEF';
       ctx.font = '600 18px ' + FONT;
       ctx.fillText(data.foot || '', w - 24, h - 22);
     });
@@ -950,7 +950,7 @@ export function createOffice(container, opts = {}) {
     boardLabel.position.set(0, 3.55, 0);
     board.add(boardLabel);
 
-    const legsMat = new THREE.MeshStandardMaterial({ color: 0x14483a });
+    const legsMat = new THREE.MeshStandardMaterial({ color: 0x17293e });
     [-2.7, 2.7].forEach((lx) => {
       const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.62, 0.14), legsMat);
       leg.position.set(lx, 0.31, 0);
@@ -967,7 +967,7 @@ export function createOffice(container, opts = {}) {
 
     const rug = new THREE.Mesh(
       new THREE.PlaneGeometry(5.2, 3.2),
-      new THREE.MeshStandardMaterial({ color: 0x0a2a20, roughness: 1 })
+      new THREE.MeshStandardMaterial({ color: 0x101d31, roughness: 1 })
     );
     rug.rotation.x = -Math.PI / 2;
     rug.position.set(0, 0.014, 0.6);
@@ -992,7 +992,7 @@ export function createOffice(container, opts = {}) {
 
     const counter = new THREE.Mesh(
       new THREE.BoxGeometry(3.4, 0.95, 0.65),
-      new THREE.MeshStandardMaterial({ color: 0x17523f, roughness: 0.65 })
+      new THREE.MeshStandardMaterial({ color: 0x17293e, roughness: 0.65 })
     );
     counter.position.set(0, 0.48, -0.9);
     counter.castShadow = true;
@@ -1003,13 +1003,13 @@ export function createOffice(container, opts = {}) {
 
     const counterTop = new THREE.Mesh(
       new THREE.BoxGeometry(3.5, 0.07, 0.75),
-      new THREE.MeshStandardMaterial({ color: 0x1c5341, roughness: 0.45, metalness: 0.35 })
+      new THREE.MeshStandardMaterial({ color: 0x17293e, roughness: 0.45, metalness: 0.35 })
     );
     counterTop.position.set(0, 0.98, -0.9);
     rec.add(counterTop);
     const counterEdge = new THREE.Mesh(
       new THREE.BoxGeometry(3.3, 0.03, 0.1),
-      new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.3, metalness: 0.9 })
+      new THREE.MeshStandardMaterial({ color: 0x00aeef, roughness: 0.3, metalness: 0.9 })
     );
     counterEdge.position.set(0, 1.0, -0.53);
     rec.add(counterEdge);
@@ -1018,21 +1018,21 @@ export function createOffice(container, opts = {}) {
       const m = Math.min(w, h) * 0.52;
       const cx = w / 2;
       const cy = h * 0.42;
-      ctx.fillStyle = '#c9a227';
+      ctx.fillStyle = '#00AEEF';
       roundRect(ctx, cx - m / 2, cy - m / 2, m, m, m * 0.22);
       ctx.fill();
-      ctx.fillStyle = '#08211a';
+      ctx.fillStyle = '#0C1626';
       ctx.font = '800 ' + Math.round(m * 0.72) + 'px ' + FONT;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.direction = 'rtl';
       ctx.fillText('و', cx, cy + m * 0.04);
 
-      ctx.fillStyle = '#f4ecda';
+      ctx.fillStyle = '#E8EEF6';
       ctx.font = '800 34px ' + FONT;
       ctx.textAlign = 'center';
       ctx.fillText('شركة الوعد', cx, h * 0.82);
-      ctx.fillStyle = '#9fbfb2';
+      ctx.fillStyle = '#00AEEF';
       ctx.font = '600 16px ' + FONT;
       ctx.fillText('AL WAAD TECHNOLOGY', cx, h * 0.93);
     });
@@ -1041,7 +1041,7 @@ export function createOffice(container, opts = {}) {
 
     const logoBack = new THREE.Mesh(
       new THREE.BoxGeometry(3.2, 1.65, 0.08),
-      new THREE.MeshStandardMaterial({ color: 0x0a2c22, roughness: 0.6 })
+      new THREE.MeshStandardMaterial({ color: 0x101d31, roughness: 0.6 })
     );
     logoBack.position.set(0, 2.35, -2.25);
     rec.add(logoBack);
@@ -1050,9 +1050,9 @@ export function createOffice(container, opts = {}) {
     recLabel.position.set(0, 1.45, 0.1);
     rec.add(recLabel);
 
-    const plantMat = new THREE.MeshStandardMaterial({ color: 0x2f7d55, roughness: 0.9 });
+    const plantMat = new THREE.MeshStandardMaterial({ color: 0x24506b, roughness: 0.9 });
     [-2.1, 2.1].forEach((px) => {
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.17, 0.38, 12), new THREE.MeshStandardMaterial({ color: 0x7a5a34 }));
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.17, 0.38, 12), new THREE.MeshStandardMaterial({ color: 0x2f4056 }));
       pot.position.set(px, 0.19, 0.35);
       pot.castShadow = true;
       rec.add(pot);
@@ -1091,9 +1091,9 @@ export function createOffice(container, opts = {}) {
       const subs = m && m.subs && m.subs.count != null ? m.subs.count : '—';
       numbersScreen.userData.paint({
         cards: [
-          { label: 'دخل الشهر', value: income, color: '#cfe6ff', tone: 'rgba(120,190,255,0.7)' },
-          { label: 'عملاء', value: clients, color: '#9df0cd', tone: 'rgba(63,174,134,0.8)' },
-          { label: 'اشتراكات نشطة', value: subs, color: '#e2c766', tone: 'rgba(201,162,39,0.8)' },
+          { label: 'دخل الشهر', value: income, color: '#CFE6FF', tone: 'rgba(120,190,255,0.7)' },
+          { label: 'عملاء', value: clients, color: '#6FD6F7', tone: 'rgba(0,174,239,0.8)' },
+          { label: 'اشتراكات نشطة', value: subs, color: '#6FD6F7', tone: 'rgba(0,174,239,0.8)' },
         ],
         foot: (feed ? 'شغل حقيقي: ' + feed.workstreams + ' مسار · ' + feed.open + ' بند مفتوح · ' + feed.blocked + ' متوقف' : 'النهاردة ' + dueToday.length + ' مهمة')
           + ' · متأخرات ' + late.length + ' · مراجعة ' + review.length,
@@ -1137,7 +1137,7 @@ export function createOffice(container, opts = {}) {
     av.userData.member = member;
 
     av.traverse((n) => {
-      if (n.isMesh && n.userData && n.userData.isBody) n.material.color.set(0x1d6450);
+      if (n.isMesh && n.userData && n.userData.isBody) n.material.color.set(0x17293e);
     });
 
     if (av.userData.mode === 'desk') {
@@ -1187,7 +1187,7 @@ export function createOffice(container, opts = {}) {
     state.members
       .filter((m) => !state.departments.some((d) => d.id === m.departmentId))
       .forEach((m, i) => {
-        ensureAvatar(m, '#4a86d8', i);
+        ensureAvatar(m, '#4A86D8', i);
         seen.add(m.id);
       });
     [...walkers.keys()].forEach((id) => {
@@ -1217,7 +1217,7 @@ export function createOffice(container, opts = {}) {
       });
       const ring = av.userData.ring;
       if (ring) {
-        const c = st.key === 'meeting' ? '#7fc2ea' : st.key === 'working' ? '#3fae86' : PRESENCE_COLORS[member.presence] || '#5b6b63';
+        const c = st.key === 'meeting' ? '#7FC2EA' : st.key === 'working' ? '#00AEEF' : PRESENCE_COLORS[member.presence] || '#8C99A8';
         ring.material.color.set(c);
       }
     });
