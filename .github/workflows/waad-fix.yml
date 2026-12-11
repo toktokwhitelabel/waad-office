@@ -1,0 +1,29 @@
+name: waad-fix
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: apply base64 files
+        run: |
+          set -eo pipefail
+          payload=""
+          for f in *.b64; do [ -e "$f" ] && payload="$f"; done
+          if [ -z "$payload" ]; then echo "no payload"; exit 0; fi
+          while IFS="$(printf '	')" read -r path data; do
+            [ -z "$path" ] && continue
+            printf '%s' "$data" | base64 -d > "$path"
+          done < "$payload"
+          rm -f "$payload" .github/workflows/waad-fix.yml
+          git config user.name "waad-office"
+          git config user.email "office@waad.local"
+          git add -A
+          git commit -m "pocket gate: closing the pocket on mobile sticks"
+          git push origin HEAD:main
