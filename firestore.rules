@@ -1,0 +1,383 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /teacherPages/{pid} { allow get: if true; allow list: if false; allow create: if request.auth != null && pid.size() >= 6 && pid.size() <= 12 && request.resource.data.keys().hasOnly(['owner', 'n', 's', 'b', 'p', 'u']) && request.resource.data.owner == request.auth.uid && request.resource.data.n is string && request.resource.data.n.size() <= 80 && request.resource.data.s is string && request.resource.data.s.size() <= 80 && request.resource.data.b is string && request.resource.data.b.size() <= 600 && request.resource.data.p is string && request.resource.data.p.size() <= 20; allow update: if request.auth != null && resource.data.owner == request.auth.uid && request.resource.data.keys().hasOnly(['owner', 'n', 's', 'b', 'p', 'u']) && request.resource.data.owner == resource.data.owner && request.resource.data.n is string && request.resource.data.n.size() <= 80 && request.resource.data.s is string && request.resource.data.s.size() <= 80 && request.resource.data.b is string && request.resource.data.b.size() <= 600 && request.resource.data.p is string && request.resource.data.p.size() <= 20; allow delete: if request.auth != null && resource.data.owner == request.auth.uid; } function staffOf() {
+      return get(/databases/$(database)/documents/staff/$(request.auth.uid)).data;
+    }
+    function isStaffOf(owner) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/staff/$(request.auth.uid))
+        && staffOf().owner == owner
+        && staffOf().active == true;
+    }
+    /* v11.5: الموظف لازم يكون عنده صلاحية قراءة فعلية. قبل كده أي موظف نشط
+       (حتى بصلاحيات فاضية) كان بيقرا كل بيانات المدرس.
+       ملاحظة: بيانات المدرس كلها في مستند واحد (users/{uid}.data)، فمفيش طريقة
+       نفصل قراءة الحضور عن المدفوعات على مستوى القواعد دلوقتي. */
+    function staffReadOk() {
+      return staffOf().perms.get('edit', false) == true
+          || staffOf().perms.get('students', false) == true
+          || staffOf().perms.get('att', false) == true
+          || staffOf().perms.get('pay', false) == true
+          || staffOf().perms.get('money', false) == true
+          || staffOf().perms.get('grades', false) == true
+          || staffOf().perms.get('exams', false) == true
+          || staffOf().perms.get('portal', false) == true;
+    }
+
+    /* v11.5 الترخيص: مستند lic/{uid} بيكتبه الأدمن بس من اللوحة وفيه untilTs.
+       الرفع للسحابة (كتابة بيانات المدرس) مسموح لو الترخيص ساري، أو لو المدرس
+       لسه في أول 30 يوم ومفيش ترخيص خالص (فترة تجربة). قراءة بياناته عمرها
+       ما تتقفل بسبب الترخيص. */
+    function licDoc(u) { return get(/databases/$(database)/documents/lic/$(u)).data; }
+    function licExists(u) { return exists(/databases/$(database)/documents/lic/$(u)); }
+    function devDoc(u) { return get(/databases/$(database)/documents/devices/$(u)).data; }
+    function devExists(u) { return exists(/databases/$(database)/documents/devices/$(u)); }
+    function licActive(u) { return licExists(u) && licDoc(u).untilTs > request.time; }
+    function inTrial(u) {
+      return !licExists(u) && (
+             ( exists(/databases/$(database)/documents/users/$(u))
+               && get(/databases/$(database)/documents/users/$(u)).data.keys().hasAny(['trialStart'])
+               && request.time < get(/databases/$(database)/documents/users/$(u)).data.trialStart + duration.value(14, 'd') )
+          || ( devExists(u) && devDoc(u).keys().hasAny(['trialStart'])
+               && request.time < devDoc(u).trialStart + duration.value(14, 'd') ) );
+    }
+    function licUploadOk(u) { return licActive(u) || inTrial(u); }
+    match /users/{uid} {
+      allow get, list: if request.auth != null
+                       && request.auth.uid == 'dRYS9Cx40uOu38i3iP7zAPPlPbw1';
+    }
+    match /users/{uid}/{document=**} {
+      allow read: if request.auth != null
+                  && (request.auth.uid == uid || (isStaffOf(uid) && staffReadOk()));
+      allow create: if request.auth != null
+                    && (request.auth.uid == uid || (isStaffOf(uid) && staffOf().perms.edit == true))
+                    && ( request.auth.uid == 'dRYS9Cx40uOu38i3iP7zAPPlPbw1'
+                         || ( !request.resource.data.keys().hasAny(['verified','reset'])
+                              || ( request.resource.data.get('verified', false) == false
+                                   && request.resource.data.get('reset', '') == '' ) ) );
+      allow update: if request.auth != null
+                    && (request.auth.uid == uid || (isStaffOf(uid) && staffOf().perms.edit == true)
+                        || request.auth.uid == 'dRYS9Cx40uOu38i3iP7zAPPlPbw1')
+                    && ( request.auth.uid != uid
+                         || request.auth.uid == 'dRYS9Cx40uOu38i3iP7zAPPlPbw1'
+                         || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['data'])
+                         || licUploadOk(uid) )
+                    /* v11.9.13: حد ١٠٠ طالب — برو بلا حد، واللي فوق ١٠٠ قبل التحديث مسموح له
+                       يزامن زي ما هو بشرط ما يزوّدش (مفيش قفل لبيانات حد) */
+                    && ( !request.resource.data.keys().hasAny(['studentsCount'])
+                         || ( request.resource.data.studentsCount is int
+                              && ( ( licActive(uid) && licDoc(uid).plan == 'P' )
+                                   || request.resource.data.studentsCount <= 100
+                                   || ( resource.data.keys().hasAny(['studentsCount'])
+                                        && request.resource.data.studentsCount <= resource.data.studentsCount ) ) ) )
+                    && ( !request.resource.data.diff(resource.data).affectedKeys().hasAny(['phone','verified','trialStart'])
+                         || request.auth.uid == 'dRYS9Cx40uOu38i3iP7zAPPlPbw1'
+                         || ( !resource.data.keys().hasAny(['trialStart'])
+                              && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['phone','verified']) ) )
+                    && ( !request.resource.data.diff(resource.data).affectedKeys().hasAny(['reset'])
+                         || request.auth.uid == 'dRYS9Cx40uOu38i3iP7zAPPlPbw1'
+                         || request.resource.data.get('reset','') == '' );
+      allow delete: if request.auth != null
+                    && (request.auth.uid == uid || (isStaffOf(uid) && staffOf().perms.edit == true));
+    }
+    match /lic_codes/{code} {
+      allow get: if request.auth != null
+                 && (resource == null || resource.data.used == true || request.auth.uid == 'dRYS9Cx40uOu38i3iP7zAPPlPbw1');
+      allow list: if request.auth != null && request.auth.uid == 'dRYS9Cx40uOu38i3iP7zAPPlPbw1';
+      allow create: if request.auth != null
+                    && request.auth.uid == 'dRYS9Cx40uOu38i3iP7zAPPlPbw1'
+                    && request.resource.data.used == false
+                    && request.resource.data.plan in ['B', 'P']
+                    && request.resource.data.until is string;
+      allow update: if request.auth != null
+                    && resource.data.used == false
+                    && request.resource.data.used == true
+                    && request.resource.data.deviceId == request.auth.uid
+                    && request.resource.data.plan == resource.data.plan
+                    && request.resource.data.until == resource.data.until;
+      allow delete: if request.auth != null
+                    && request.auth.uid == 'dRYS9Cx40uOu38i3iP7zAPPlPbw1';
+    }
+    match /devices/{dev} {
+      allow get: if request.auth != null
+                 && request.auth.uid == dev;
+      allow list: if request.auth != null
+                  && request.auth.uid == 'dRYS9Cx40uOu38i3iP7zAPPlPbw1';
+      allow create: if request.auth != null
+                    && request.auth.uid == dev
+                    && request.resource.data.deviceId == dev
+                    && request.resource.data.trialStart is timestamp
+                    && request.resource.data.trialStart <= request.time;
+      allow update: if false;
+      /* v11.9.18: الأدمن بس يقدر يمسح صف جهاز (تنضيف قايمة الأجهزة من اللوحة) */
+      allow delete: if request.auth != null
+                    && request.auth.uid == 'dRYS9Cx40uOu38i3iP7zAPPlPbw1';
+    }
+    function portalOk(d) {
+      return d.keys().hasOnly(['owner','n','g','tn','tp','pv','pi','pw','m','due','paid','rest','tot','att','grades','pays','ex','u'])
+        && d.owner is string && d.owner.size() <= 64
+        && d.n is string && d.n.size() <= 80
+        && d.g is string && d.g.size() <= 80
+        && d.tn is string && d.tn.size() <= 80
+        && d.tp is string && d.tp.size() <= 20
+        && d.pv is string && d.pv.size() <= 30
+        && d.pi is string && d.pi.size() <= 60
+        && d.pw is string && d.pw.size() <= 60
+        && d.m is string && d.m.size() == 7
+        && d.due is int && d.paid is int && d.rest is int && d.tot is int
+        && d.att is string && d.att.size() <= 30
+        && d.grades is list && d.grades.size() <= 24
+        && d.pays is list && d.pays.size() <= 24
+        && (!d.keys().hasAny(['ex']) || (d.ex is list && d.ex.size() <= 20))
+        && d.u is timestamp;
+    }
+    /* v11.9.13: البوابة تحتاج برو ساري، أو تجربة سارية (قرار فارس ٩ ديسمبر) */
+    function portalLicOk(u) {
+      return inTrial(u) || (licActive(u) && licDoc(u).plan == 'P');
+    }
+    match /portal/{code} {
+      /* البوابة بتقفل تلقائيًا بعد ٩٠ يوم من آخر تحديث (يمنع المستندات اليتيمة المقروءة علنًا) */
+      allow get: if resource == null || (resource.data.u is timestamp
+                 && request.time < resource.data.u + duration.value(90, 'd'));
+      allow list: if false;
+      allow create: if request.auth != null && code.size() >= 10 && code.size() <= 24
+                    && request.resource.data.owner == request.auth.uid
+                    && portalLicOk(request.auth.uid)
+                    && portalOk(request.resource.data);
+      allow update: if request.auth != null && resource.data.owner == request.auth.uid
+                    && request.resource.data.owner == request.auth.uid
+                    && portalLicOk(request.auth.uid)
+                    && portalOk(request.resource.data);
+      allow delete: if request.auth != null && resource.data.owner == request.auth.uid;
+    }
+    function examOk(d) {
+      return d.keys().hasOnly(['owner','t','gid','q','at'])
+        && d.owner is string && d.owner.size() <= 64
+        && d.t is string && d.t.size() <= 120
+        && d.gid is string && d.gid.size() <= 40
+        && d.q is list && d.q.size() <= 30
+        && d.at is int;
+    }
+    match /exam/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+                    && id.size() >= 8 && id.size() <= 24
+                    && request.resource.data.owner == request.auth.uid
+                    && examOk(request.resource.data);
+      allow update: if request.auth != null
+                    && resource.data.owner == request.auth.uid
+                    && request.resource.data.owner == request.auth.uid
+                    && examOk(request.resource.data);
+      allow delete: if request.auth != null && resource.data.owner == request.auth.uid;
+    }
+    function subCreateOk(d) {
+      return d.keys().hasOnly(['code','ex','n','owner','ans','at'])
+        && d.code is string && d.code.size() >= 8 && d.code.size() <= 24
+        && d.ex is string && d.ex.size() >= 8 && d.ex.size() <= 24
+        && d.n is string && d.n.size() <= 80
+        && d.owner is string && d.owner.size() <= 64
+        && d.ans is list && d.ans.size() <= 30
+        && d.at is timestamp;
+    }
+    match /exam_sub/{id} {
+      /* نافذة التسليم: ٧ أيام من إنشاء الامتحان */
+      function subOpen(exId) {
+        return request.time.toMillis() <= get(/databases/$(database)/documents/exam/$(exId)).data.at + 604800000;
+      }
+      allow get: if request.auth != null && resource.data.owner == request.auth.uid;
+      allow list: if request.auth != null && resource.data.owner == request.auth.uid;
+      allow create: if subCreateOk(request.resource.data)
+                    && id == request.resource.data.ex + '_' + request.resource.data.code
+                    && exists(/databases/$(database)/documents/exam/$(request.resource.data.ex))
+                    && get(/databases/$(database)/documents/portal/$(request.resource.data.code)).data.owner == request.resource.data.owner
+                    && subOpen(request.resource.data.ex);
+      /* إعادة تسليم الطالب: بيستبدل تسليمه القديم بنفس الكود */
+      allow update: if subCreateOk(request.resource.data)
+                    && !resource.data.keys().hasAny(['st'])
+                    && request.resource.data.code == resource.data.code
+                    && request.resource.data.ex == resource.data.ex
+                    && request.resource.data.owner == resource.data.owner
+                    && id == request.resource.data.ex + '_' + request.resource.data.code
+                    && subOpen(request.resource.data.ex);
+      allow update: if request.auth != null
+                    && resource.data.owner == request.auth.uid
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st','sc','gm','gdAt'])
+                    && request.resource.data.st == 'done'
+                    && request.resource.data.sc is int
+                    && request.resource.data.sc >= 0
+                    && request.resource.data.gm is int
+                    && request.resource.data.gdAt is timestamp;
+      allow delete: if request.auth != null && resource.data.owner == request.auth.uid;
+    }
+    function permOk(p) {
+      return p is map
+        && p.size() <= 8
+        && p.keys().hasOnly(['edit','att','pay','grades','students','exams','portal','money']);
+    }
+    function invOk(d) {
+      return d.keys().hasOnly(['owner','name','perms','at','used','claimedBy'])
+        && d.owner is string && d.owner.size() <= 64
+        && d.name is string && d.name.size() <= 60
+        && permOk(d.perms)
+        && d.at is timestamp;
+    }
+    match /staff_inv/{code} {
+      allow get: if request.auth != null;
+      allow list: if false;
+      allow create: if request.auth != null
+                    && code.size() >= 6 && code.size() <= 12
+                    && request.resource.data.owner == request.auth.uid
+                    && invOk(request.resource.data);
+      allow update: if request.auth != null
+                    && resource.data.used == false
+                    && request.resource.data.used == true
+                    && request.resource.data.claimedBy == request.auth.uid
+                    && request.resource.data.owner == resource.data.owner
+                    && request.resource.data.name == resource.data.name
+                    && request.resource.data.perms == resource.data.perms
+                    && request.resource.data.at == resource.data.at;
+      allow delete: if request.auth != null && resource.data.owner == request.auth.uid;
+    }
+    match /staff/{uid} {
+      allow get: if request.auth != null
+                 && (request.auth.uid == uid || resource.data.owner == request.auth.uid);
+      allow list: if request.auth != null && resource.data.owner == request.auth.uid;
+      allow create: if request.auth != null
+                    && request.auth.uid == uid
+                    && request.resource.data.keys().hasOnly(['owner','name','perms','active','at','inv'])
+                    && request.resource.data.active == true
+                    && request.resource.data.owner is string && request.resource.data.owner.size() <= 64
+                    && request.resource.data.name is string && request.resource.data.name.size() <= 60
+                    && permOk(request.resource.data.perms)
+                    && request.resource.data.at is timestamp
+                    && exists(/databases/$(database)/documents/staff_inv/$(request.resource.data.inv))
+                    && get(/databases/$(database)/documents/staff_inv/$(request.resource.data.inv)).data.used == false
+                    && get(/databases/$(database)/documents/staff_inv/$(request.resource.data.inv)).data.owner == request.resource.data.owner
+                    && get(/databases/$(database)/documents/staff_inv/$(request.resource.data.inv)).data.perms == request.resource.data.perms
+                    && get(/databases/$(database)/documents/staff_inv/$(request.resource.data.inv)).data.name == request.resource.data.name;
+      allow update: if request.auth != null
+                    && resource.data.owner == request.auth.uid
+                    && request.resource.data.keys().hasOnly(['owner','name','perms','active','at','inv'])
+                    && request.resource.data.owner == resource.data.owner
+                    && request.resource.data.name is string && request.resource.data.name.size() <= 60
+                    && permOk(request.resource.data.perms)
+                    && request.resource.data.active is bool;
+      allow delete: if request.auth != null && resource.data.owner == request.auth.uid;
+    }
+    /* v11.5 lic/{uid}: الأدمن بس هو اللي بيكتبه. المدرس يقرا ترخيصه بس. */
+    match /lic/{uid} {
+      allow get: if request.auth != null
+                 && (request.auth.uid == uid || request.auth.uid == 'dRYS9Cx40uOu38i3iP7zAPPlPbw1');
+      allow list: if request.auth != null && request.auth.uid == 'dRYS9Cx40uOu38i3iP7zAPPlPbw1';
+      allow create, update: if request.auth != null
+                    && request.auth.uid == 'dRYS9Cx40uOu38i3iP7zAPPlPbw1'
+                    && request.resource.data.keys().hasOnly(['untilTs','plan','at','note','codeId'])
+                    && request.resource.data.untilTs is timestamp
+                    && request.resource.data.plan in ['B','P'];
+      allow delete: if request.auth != null && request.auth.uid == 'dRYS9Cx40uOu38i3iP7zAPPlPbw1';
+    }
+    match /admin_notes/{code} {
+      allow read, write: if request.auth != null && request.auth.uid == 'dRYS9Cx40uOu38i3iP7zAPPlPbw1';
+    }
+    /* v11.10: سجل عمليات اللوحة admin_log — الأدمن بس (نفس شكل admin_notes) */
+    match /admin_log/{doc} {
+      allow read, write: if request.auth != null && request.auth.uid == 'dRYS9Cx40uOu38i3iP7zAPPlPbw1';
+    }
+    /* v11.6.5 visits: عدّاد فتحات مجهول — create بس، وممنوع read/update/delete من العميل */
+    match /visits/{doc} {
+      allow create: if request.resource.data.keys().hasOnly(['ts','path','src','ref','gclid','fbclid','dev','v','lang'])
+                    && request.resource.data.path is string
+                    && request.resource.data.path.size() <= 10;
+      allow read, update, delete: if false;
+    }
+    // ===== المكتب الافتراضي (office_*) — مضافة بواسطة Instinct، قواعد talabi زي ما هي =====
+    function officeMetaData() {
+      return get(/databases/$(database)/documents/office_meta/config).data;
+    }
+    function officeIsOwner() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/office_meta/config)
+        && officeMetaData().ownerEmail == request.auth.token.email;
+    }
+    function officeIsMember() {
+      return request.auth != null && exists(/databases/$(database)/documents/office_members/$(request.auth.uid));
+    }
+    function officeHasInvite() {
+      return request.auth != null && exists(/databases/$(database)/documents/office_invites/$(request.auth.token.email));
+    }
+    function officeStaff() {
+      return officeIsOwner() || officeIsMember();
+    }
+    match /office_meta/{docId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update, delete: if officeIsOwner();
+    }
+    match /office_members/{memberId} {
+      allow get: if request.auth != null && (memberId == request.auth.uid || officeStaff());
+      allow list: if officeStaff();
+      allow create: if request.auth != null && memberId == request.auth.uid && (officeIsOwner() || officeHasInvite());
+      allow update: if officeIsOwner() || (request.auth != null && memberId == request.auth.uid && officeIsMember());
+      allow delete: if officeIsOwner();
+    }
+    match /office_departments/{docId} {
+      allow read: if officeStaff();
+      allow write: if officeIsOwner();
+    }
+    match /office_projects/{docId} {
+      allow read: if officeStaff();
+      allow write: if officeIsOwner();
+    }
+    match /office_invites/{docId} {
+      allow get: if request.auth != null;
+      allow list, write: if officeIsOwner();
+    }
+    match /office_tasks/{docId} {
+      allow read: if request.auth != null && (officeIsOwner() || (officeIsMember() && resource.data.ownerId == request.auth.uid));
+      allow create: if request.auth != null && (officeIsOwner() || (officeIsMember() && request.resource.data.ownerId == request.auth.uid));
+      allow update: if request.auth != null && (officeIsOwner() || (officeIsMember() && resource.data.ownerId == request.auth.uid));
+      allow delete: if officeIsOwner();
+    }
+    match /office_handoffs/{docId} {
+      allow read: if request.auth != null && (officeIsOwner() || (officeIsMember() && resource.data.ownerId == request.auth.uid));
+      allow create: if request.auth != null && (officeIsOwner() || (officeIsMember() && request.resource.data.ownerId == request.auth.uid));
+      allow update: if request.auth != null && (officeIsOwner() || (officeIsMember() && resource.data.ownerId == request.auth.uid));
+      allow delete: if officeIsOwner();
+    }
+    function officeIsSales() {
+      return officeIsMember() && get(/databases/$(database)/documents/office_members/$(request.auth.uid)).data.departmentId == 'd-sales';
+    }
+    match /office_quotes/{docId} {
+      allow read, write: if request.auth != null && (officeIsOwner() || officeIsSales());
+    }
+    match /office_invoices/{docId} {
+      allow read, write: if request.auth != null && (officeIsOwner() || officeIsSales());
+    }
+    match /office_contracts/{docId} {
+      allow read, write: if request.auth != null && (officeIsOwner() || officeIsSales());
+    }
+    match /office_leads/{docId} {
+      allow read, write: if request.auth != null && (officeIsOwner() || officeIsSales());
+    }
+    function officeIsRequester() {
+      return request.auth != null
+        && (request.auth.uid == 'npRS6GedfpPgfzATqyQrx4oXshc2'
+            || request.auth.uid == 'IBAaX52eFyR1UDQcgDydswxnjN23');
+    }
+    match /office_requests/{reqId} {
+      // القارئ والمالك بيشوفوا كل الطلبات، والموظف بيشوف الطلبات المسجّلة بإيميله هو بس
+      allow read:   if officeIsRequester()
+        || (request.auth != null
+            && resource.data.memberEmail is string
+            && request.auth.token.email is string
+            && resource.data.memberEmail == request.auth.token.email.lower());
+      allow create: if officeIsRequester();
+      allow update: if officeIsRequester()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status','reply','repliedAt','updatedAt','thread','agentId']);
+      allow delete: if false;
+    }
+  }
+}
