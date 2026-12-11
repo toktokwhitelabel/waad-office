@@ -1,0 +1,28 @@
+name: waad-icons
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  write-icons:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: write files from base64
+        run: |
+          set -euo pipefail
+          payload=$(ls -1 *waad-page.b64 2>/dev/null | head -1 || true)
+          if [ -z "${payload:-}" ]; then echo "no payload"; exit 0; fi
+          while IFS=$'\t' read -r path data; do
+            [ -z "$path" ] && continue
+            printf '%s' "$data" | base64 -d > "$path"
+          done < "$payload"
+          rm -f "$payload" 11-index.html .github/workflows/waad-icons.yml
+          git config user.name "waad-office"
+          git config user.email "office@waad.local"
+          git add -A
+          git commit -m "waad icons: link favicon and manifest to brand icons"
+          git push origin HEAD:main
