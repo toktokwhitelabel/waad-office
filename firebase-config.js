@@ -1,6 +1,6 @@
 // إعدادات مشروع فايربيز بتاع فارس (talabi-app-49ab7) — دي إعدادات عامة للعميل مش أسرار
 export const firebaseConfig = {
-  apiKey: 'AIzaSyAG5M-m8NXnYgUBKrkUs0848QzK0iFqTqQ',
+  apiKey: 'AIzaSyCbnI6SgXaZz8QHk9oLzCBVIX-mU4dem3Y',
   authDomain: 'talabi-app-49ab7.firebaseapp.com',
   projectId: 'talabi-app-49ab7',
   storageBucket: 'talabi-app-49ab7.firebasestorage.app',
