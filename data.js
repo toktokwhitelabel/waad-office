@@ -32,17 +32,17 @@ export const COLLECTIONS = {
 const META_DOC = ['office_meta', 'config'];
 
 export const STATUSES = [
-  { id: 'new', label: 'جديدة', color: '#8a94a6' },
-  { id: 'progress', label: 'جارية', color: '#3fae86' },
-  { id: 'review', label: 'بانتظار المراجعة', color: '#c9a227' },
-  { id: 'done', label: 'مكتملة', color: '#4a86d8' },
+  { id: 'new', label: 'جديدة', color: '#C9D2DC' },
+  { id: 'progress', label: 'جارية', color: '#00AEEF' },
+  { id: 'review', label: 'بانتظار المراجعة', color: '#00AEEF' },
+  { id: 'done', label: 'مكتملة', color: '#4A86D8' },
 ];
 export const PRESENCE = [
-  { id: 'online', label: 'متصل', color: '#37d39b' },
-  { id: 'available', label: 'متاح', color: '#3fae86' },
-  { id: 'busy', label: 'مشغول', color: '#e2974a' },
-  { id: 'away', label: 'بعيد', color: '#8a94a6' },
-  { id: 'offline', label: 'غير متصل', color: '#5b6b63' },
+  { id: 'online', label: 'متصل', color: '#00AEEF' },
+  { id: 'available', label: 'متاح', color: '#00AEEF' },
+  { id: 'busy', label: 'مشغول', color: '#E2A15C' },
+  { id: 'away', label: 'بعيد', color: '#C9D2DC' },
+  { id: 'offline', label: 'غير متصل', color: '#8C99A8' },
 ];
 export const LEAD_STAGES = ['جديد', 'اتكلمنا', 'عرض اتبعت', 'تفاوض', 'اتفقنا', 'خسرناه'];
 export const LEAD_SOURCES = ['فيسبوك', 'واتساب', 'مستقل', 'ترشيح', 'تاني'];
@@ -54,18 +54,18 @@ export const presenceOf = (id) => PRESENCE.find((p) => p.id === id) || PRESENCE[
 
 // ---------- الأقسام والمشاريع الحقيقية ----------
 export const REAL_DEPARTMENTS = [
-  { id: 'd-admin', name: 'الإدارة', color: '#c9a227', x: -9.6, z: 3.6 },
-  { id: 'd-dev', name: 'تطوير التطبيقات', color: '#4a86d8', x: -3.2, z: 3.6 },
-  { id: 'd-store', name: 'المتجر', color: '#d9834a', x: 3.2, z: 3.6 },
-  { id: 'd-content', name: 'المحتوى/القنوات', color: '#8a7cf6', x: 9.6, z: 3.6 },
-  { id: 'd-sales', name: 'المبيعات', color: '#3fae86', x: -9.6, z: -1.6 },
-  { id: 'd-support', name: 'خدمة العملاء', color: '#e2604a', x: -3.2, z: -1.6 },
-  { id: 'd-marketing', name: 'التسويق والإعلانات', color: '#e2b04a', x: 3.2, z: -1.6 },
-  { id: 'd-finance', name: 'المالية والحسابات', color: '#5fb3a1', x: 9.6, z: -1.6 },
-  { id: 'd-qa', name: 'الجودة والاختبار', color: '#b07cf6', x: -9.6, z: -6.8 },
-  { id: 'd-tech', name: 'الدعم الفني', color: '#4a9fd8', x: -3.2, z: -6.8 },
-  { id: 'd-design', name: 'التصميم', color: '#e26a9a', x: 3.2, z: -6.8 },
-  { id: 'd-hr', name: 'الموارد البشرية', color: '#9db3a9', x: 9.6, z: -6.8 },
+  { id: 'd-admin', name: 'الإدارة', color: '#00AEEF', x: -9.6, z: 3.6 },
+  { id: 'd-dev', name: 'تطوير التطبيقات', color: '#4A86D8', x: -3.2, z: 3.6 },
+  { id: 'd-store', name: 'المتجر', color: '#E2A15C', x: 3.2, z: 3.6 },
+  { id: 'd-content', name: 'المحتوى/القنوات', color: '#8A7CF6', x: 9.6, z: 3.6 },
+  { id: 'd-sales', name: 'المبيعات', color: '#00AEEF', x: -9.6, z: -1.6 },
+  { id: 'd-support', name: 'خدمة العملاء', color: '#E2604A', x: -3.2, z: -1.6 },
+  { id: 'd-marketing', name: 'التسويق والإعلانات', color: '#6FD6F7', x: 3.2, z: -1.6 },
+  { id: 'd-finance', name: 'المالية والحسابات', color: '#00AEEF', x: 9.6, z: -1.6 },
+  { id: 'd-qa', name: 'الجودة والاختبار', color: '#8C99A8', x: -9.6, z: -6.8 },
+  { id: 'd-tech', name: 'الدعم الفني', color: '#4A9FD8', x: -3.2, z: -6.8 },
+  { id: 'd-design', name: 'التصميم', color: '#8C99A8', x: 3.2, z: -6.8 },
+  { id: 'd-hr', name: 'الموارد البشرية', color: '#8C99A8', x: 9.6, z: -6.8 },
 ];
 
 export const REAL_PROJECTS = [
@@ -122,7 +122,7 @@ export async function createMemberDoc(user, name, extra = {}) {
     kind: 'employee',
     departmentId: isOwner ? 'd-admin' : (extra.departmentId || 'd-admin'),
     presence: 'available',
-    color: extra.color || (isOwner ? '#c9a227' : '#4a86d8'),
+    color: extra.color || (isOwner ? '#00AEEF' : '#4A86D8'),
     responsibilities: extra.responsibilities || [],
     lastUpdate: { text: 'أول دخول', at: new Date().toISOString() },
     demo: false,
