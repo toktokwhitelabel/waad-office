@@ -2177,7 +2177,11 @@ async function init3D() {
 
 function wireTopbar() {
   $$('#viewToggle button').forEach((b) => b.addEventListener('click', () => {
-    if (b.dataset.view === '3d' && !office) return toast('نسخة 3D مش متاحة على الجهاز ده');
+    if (b.dataset.view === '3d' && !office) {
+      toast('بجهّز نسخة 3D…');
+      init3D().then(() => { if (office) setView('3d'); });
+      return;
+    }
     setView(b.dataset.view);
   }));
   $('#btnToday').addEventListener('click', openToday);
@@ -2213,7 +2217,7 @@ function boot() {
   window.addEventListener('hashchange', routeFromHash);
   const narrow = window.matchMedia('(max-width: 820px)').matches;
   if (narrow) setView('2d');
-  init3D().then(() => { if (narrow) setView('2d'); });
+  if (!narrow) init3D();
   loadFeed();
   bootAuth();
 }
