@@ -14,8 +14,9 @@ function mount() {
   btn.className = 'btn';
   btn.style.width = '100%';
   btn.style.marginTop = '10px';
-  btn.style.background = '#fff';
-  btn.style.color = '#1f1f1f';
+  btn.style.background = '#16283F';
+  btn.style.color = '#E8EEF6';
+  btn.style.border = '1px solid rgba(0,174,239,.35)';
   btn.style.fontWeight = '700';
   btn.textContent = 'الدخول بحساب جوجل';
   form.insertAdjacentElement('afterend', btn);
