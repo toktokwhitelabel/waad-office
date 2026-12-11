@@ -8,17 +8,49 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "any",
   "background_color": "#0A1220",
-  "theme_color": "#101D31",
+  "theme_color": "#081F44",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/waad-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/waad-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/waad-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/waad-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "لوحة النهاردة", "short_name": "النهاردة", "url": "./#today" },
-    { "name": "لوحة المهام", "short_name": "المهام", "url": "./#tasks" }
+    {
+      "name": "لوحة النهاردة",
+      "short_name": "النهاردة",
+      "url": "./#today"
+    },
+    {
+      "name": "لوحة المهام",
+      "short_name": "المهام",
+      "url": "./#tasks"
+    }
   ]
 }
