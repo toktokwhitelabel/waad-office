@@ -173,7 +173,11 @@ async function bootAuth() {
           await DB.seedOfficeIfEmpty();
         } else if (inv) {
           m = await DB.createMemberDoc(user, inv.name || '', { departmentId: inv.departmentId, title: inv.title });
-          await DB.removeInvite(email);
+          try {
+            await DB.removeInvite(email);
+          } catch (e) {
+            console.warn('invite cleanup skipped', e && e.code ? e.code : e);
+          }
         } else {
           await DB.logout();
           showAuth('الحساب ده مش متضاف لفريق الوعد. اطلب من فارس يضيف إيميلك من الإعدادات.');
