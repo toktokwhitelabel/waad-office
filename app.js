@@ -60,7 +60,7 @@ function visibleTasks() {
   if (isOwner()) return tasks;
   return tasks.filter((t) => t.ownerId === ME.id || t.departmentId === ME.departmentId);
 }
-const presenceColor = (id) => (DB.presenceOf(id) || {}).color || '#5b6b63';
+const presenceColor = (id) => (DB.presenceOf(id) || {}).color || '#8C99A8';
 const isAI = (m) => !!m && (m.memberType === 'ai' || m.kind === 'ai');
 const humans = () => S.members.filter((m) => !isAI(m));
 const ais = () => S.members.filter(isAI);
@@ -90,7 +90,7 @@ function toast(msg) {
 }
 function avatarChip(m, size = 34) {
   const initials = (m.name || '؟').trim().split(' ').slice(0, 2).map((w) => w[0]).join('');
-  return `<span class="person-avatar" style="width:${size}px;height:${size}px;border-radius:${Math.round(size / 3.4)}px;background:${m.color || '#4a86d8'};font-size:${Math.round(size / 2.6)}px">${esc(initials)}</span>`;
+  return `<span class="person-avatar" style="width:${size}px;height:${size}px;border-radius:${Math.round(size / 3.4)}px;background:${m.color || '#4A86D8'};font-size:${Math.round(size / 2.6)}px">${esc(initials)}</span>`;
 }
 function kindBadge(m) {
   const cls = m.kind === 'employee' ? 'emp' : m.kind === 'ai' ? 'ai' : 'demo';
@@ -241,29 +241,29 @@ function renderSidebar() {
   const staffRows = staffSorted.map(memberRow).join('');
   const projectRows = S.projects.map((p) => {
     const open = tasks.filter((t) => t.project === p.name && t.status !== 'done').length;
-    return `<button type="button" class="nav-item" data-project="${p.id}"><span class="dot" style="background:${p.status === 'شغال' ? '#3fae86' : p.status === 'متوقف' ? '#e2604a' : '#c9a227'}"></span><span>${esc(p.name)}</span><span class="count">${open} مفتوحة</span></button>`;
+    return `<button type="button" class="nav-item" data-project="${p.id}"><span class="dot" style="background:${p.status === 'شغال' ? '#00AEEF' : p.status === 'متوقف' ? '#E2604A' : '#00AEEF'}"></span><span>${esc(p.name)}</span><span class="count">${open} مفتوحة</span></button>`;
   }).join('');
 
   $('#sidebar').innerHTML = `
     <div class="side-block"><h3>تنقّل سريع</h3><div class="nav-list">
-      <button type="button" class="nav-item" data-open="today"><span class="dot" style="background:#c9a227"></span><span>لوحة النهاردة</span><span class="count">${overdueCount() + todayCount()} تحتاج نظر</span></button>
-      <button type="button" class="nav-item" data-open="tasks"><span class="dot" style="background:#4a86d8"></span><span>لوحة المهام</span><span class="count">${tasks.filter((t) => t.status !== 'done').length} مفتوحة</span></button>
-      <button type="button" class="nav-item" data-open="projects"><span class="dot" style="background:#8a7cf6"></span><span>المشاريع</span><span class="count">${S.projects.length}</span></button>
-      ${canSeeLeads() ? `<button type="button" class="nav-item" data-open="leads"><span class="dot" style="background:#d9834a"></span><span>العملاء المحتملون</span><span class="count">${S.leads.length}</span></button>` : ''}
-      ${canSeeLeads() ? `<button type="button" class="nav-item" data-open="docs"><span class="dot" style="background:#c9a227"></span><span>العروض والفواتير</span><span class="count">${(S.quotes || []).length + (S.invoices || []).length}</span></button>` : ''}
+      <button type="button" class="nav-item" data-open="today"><span class="dot" style="background:#00AEEF"></span><span>لوحة النهاردة</span><span class="count">${overdueCount() + todayCount()} تحتاج نظر</span></button>
+      <button type="button" class="nav-item" data-open="tasks"><span class="dot" style="background:#4A86D8"></span><span>لوحة المهام</span><span class="count">${tasks.filter((t) => t.status !== 'done').length} مفتوحة</span></button>
+      <button type="button" class="nav-item" data-open="projects"><span class="dot" style="background:#8A7CF6"></span><span>المشاريع</span><span class="count">${S.projects.length}</span></button>
+      ${canSeeLeads() ? `<button type="button" class="nav-item" data-open="leads"><span class="dot" style="background:#E2A15C"></span><span>العملاء المحتملون</span><span class="count">${S.leads.length}</span></button>` : ''}
+      ${canSeeLeads() ? `<button type="button" class="nav-item" data-open="docs"><span class="dot" style="background:#00AEEF"></span><span>العروض والفواتير</span><span class="count">${(S.quotes || []).length + (S.invoices || []).length}</span></button>` : ''}
       ${canSeeLeads() ? `<button type="button" class="nav-item nav-cta" data-open="newquote"><span class="dot" style="background:#00AEEF"></span><span>اعمل عرض سعر</span><span class="count">PDF</span></button>` : ''}
-      <button type="button" class="nav-item" data-open="plan"><span class="dot" style="background:#3fae86"></span><span>خطة النهاردة</span><span class="count">${currentPlan() ? currentPlan().items.length + ' بند' : 'ابدأ اليوم'}</span></button>
-      <button type="button" class="nav-item" data-open="metrics"><span class="dot" style="background:#c9a227"></span><span>أرقام الشركة</span><span class="count">${metricsSnapshot().income.total > 0 ? money(metricsSnapshot().income.total) : 'محتاج بيانات'}</span></button>
-      <button type="button" class="nav-item" data-open="eod"><span class="dot" style="background:#e2604a"></span><span>تقرير نهاية اليوم</span><span class="count">${(S.meta && S.meta.dayPlan) ? 'جاهز' : '—'}</span></button>
-      <button type="button" class="nav-item" data-open="week"><span class="dot" style="background:#37d39b"></span><span>تقرير الأسبوع</span><span class="count">أرقام</span></button>
-      <button type="button" class="nav-item" data-open="profile"><span class="dot" style="background:#c9a227"></span><span>بروفايل الشركة</span><span class="count">والإيميل</span></button>
-      ${isOwner() ? `<button type="button" class="nav-item" data-open="settings"><span class="dot" style="background:#9db3a9"></span><span>الإعدادات</span><span class="count">المالك</span></button>` : ''}
+      <button type="button" class="nav-item" data-open="plan"><span class="dot" style="background:#00AEEF"></span><span>خطة النهاردة</span><span class="count">${currentPlan() ? currentPlan().items.length + ' بند' : 'ابدأ اليوم'}</span></button>
+      <button type="button" class="nav-item" data-open="metrics"><span class="dot" style="background:#00AEEF"></span><span>أرقام الشركة</span><span class="count">${metricsSnapshot().income.total > 0 ? money(metricsSnapshot().income.total) : 'محتاج بيانات'}</span></button>
+      <button type="button" class="nav-item" data-open="eod"><span class="dot" style="background:#E2604A"></span><span>تقرير نهاية اليوم</span><span class="count">${(S.meta && S.meta.dayPlan) ? 'جاهز' : '—'}</span></button>
+      <button type="button" class="nav-item" data-open="week"><span class="dot" style="background:#00AEEF"></span><span>تقرير الأسبوع</span><span class="count">أرقام</span></button>
+      <button type="button" class="nav-item" data-open="profile"><span class="dot" style="background:#00AEEF"></span><span>بروفايل الشركة</span><span class="count">والإيميل</span></button>
+      ${isOwner() ? `<button type="button" class="nav-item" data-open="settings"><span class="dot" style="background:#8C99A8"></span><span>الإعدادات</span><span class="count">المالك</span></button>` : ''}
     </div></div>
     <div class="side-block"><h3>الأقسام</h3><div class="nav-list">${deptRows || '<p class="empty">مفيش أقسام</p>'}</div></div>
     <div class="side-block"><h3>المشاريع</h3><div class="nav-list">${projectRows || '<p class="empty">مفيش مشاريع</p>'}</div></div>
     <div class="side-block"><h3>الموظفين (${S.members.length})</h3><div class="nav-list">${staffRows || '<p class="empty">مفيش موظفين لسه</p>'}</div></div>
     <div class="side-block"><h3>الشغل الحقيقي</h3>
-      <button type="button" class="nav-item" data-open="live"><span class="dot" style="background:#3fae86"></span><span>${FEED ? WF.summary(FEED, S).workstreams + ' مسار شغل' : 'مش متحمّل'}</span><span class="count">${FEED ? WF.summary(FEED, S).open + ' مفتوح' : '—'}</span></button>
+      <button type="button" class="nav-item" data-open="live"><span class="dot" style="background:#00AEEF"></span><span>${FEED ? WF.summary(FEED, S).workstreams + ' مسار شغل' : 'مش متحمّل'}</span><span class="count">${FEED ? WF.summary(FEED, S).open + ' مفتوح' : '—'}</span></button>
       <p class="note" style="margin:8px 0 0">${esc(FEED ? feedStamp() : 'ملف الشغل الحقيقي مش متحمّل')}</p>
     </div>
     <div class="side-block"><button type="button" class="btn" id="installBtn" style="width:100%">تثبيت التطبيق على الموبايل</button></div>
@@ -308,10 +308,10 @@ function render2D() {
   const zones = S.departments.map((d) => {
     const people = S.members.filter((m) => m.departmentId === d.id);
     const open = tasks.filter((t) => t.departmentId === d.id && t.status !== 'done').length;
-    const chips = people.map((p) => `<button type="button" class="person-chip" data-member="${p.id}"><span class="av" style="background:${p.color || '#4a86d8'}">${esc((p.name || '؟')[0])}</span><span>${esc((p.name || '').split(' ')[0])}</span><span class="pres" style="background:${presenceColor(p.presence)}"></span></button>`).join('') || '<span class="sub">مفيش أعضاء — دور شاغر</span>';
+    const chips = people.map((p) => `<button type="button" class="person-chip" data-member="${p.id}"><span class="av" style="background:${p.color || '#4A86D8'}">${esc((p.name || '؟')[0])}</span><span>${esc((p.name || '').split(' ')[0])}</span><span class="pres" style="background:${presenceColor(p.presence)}"></span></button>`).join('') || '<span class="sub">مفيش أعضاء — دور شاغر</span>';
     return `<div class="zone" data-zone="${d.id}"><div class="zone-head"><span class="dot" style="background:${d.color}"></span><span>${esc(d.name)}</span><span class="count">${open} مهمة مفتوحة</span></div><div class="people-row">${chips}</div></div>`;
   }).join('');
-  $('#plan').innerHTML = zones + `<div class="zone room" data-zone="meeting"><div class="zone-head"><span class="dot" style="background:#2f6f9e"></span><span>غرفة الاجتماعات</span><span class="count">للقرارات والمراجعة</span></div><div class="people-row"><button type="button" class="person-chip" data-open="tasks"><span class="av" style="background:#2f6f9e">📋</span><span>لوحة المهام</span></button></div></div>`;
+  $('#plan').innerHTML = zones + `<div class="zone room" data-zone="meeting"><div class="zone-head"><span class="dot" style="background:#2F6F9E"></span><span>غرفة الاجتماعات</span><span class="count">للقرارات والمراجعة</span></div><div class="people-row"><button type="button" class="person-chip" data-open="tasks"><span class="av" style="background:#2F6F9E">📋</span><span>لوحة المهام</span></button></div></div>`;
   $$('[data-member]', $('#plan')).forEach((b) => b.addEventListener('click', () => openPerson(b.dataset.member)));
   $$('[data-zone]', $('#plan')).forEach((b) => b.addEventListener('click', (ev) => { if (!ev.target.closest('[data-member]')) openDepartment(b.dataset.zone); }));
   $$('[data-open]', $('#plan')).forEach((b) => b.addEventListener('click', () => openBoard({ type: 'all' })));
@@ -361,7 +361,7 @@ function openPerson(id) {
   if (isAI(m)) {
     const deptTasks = S.tasks.filter((t) => t.departmentId === m.departmentId && t.status !== 'done');
     openDrawer(m.name + ' — ' + (m.title || 'مساعد ذكي'), 'مساعد ذكي · ' + (dept ? dept.name : ''), `
-      <div class="person-head">${avatarChip(m, 56)}<div style="display:flex;flex-direction:column;gap:6px"><strong style="font-size:1rem">${esc(m.name)} — ${esc(m.title || 'مساعد ذكي')}</strong><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="badge" style="border-color:#37d39b;color:#9df0cd">مساعد ذكي (AI)</span><span class="badge"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${presenceColor(m.presence)}"></i> ${esc(DB.presenceOf(m.presence).label)}</span></div><span class="sub">${esc(m.title || '')} · مساعد ذكي بيشتغل جوه المكتب</span></div></div>
+      <div class="person-head">${avatarChip(m, 56)}<div style="display:flex;flex-direction:column;gap:6px"><strong style="font-size:1rem">${esc(m.name)} — ${esc(m.title || 'مساعد ذكي')}</strong><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="badge" style="border-color:#00AEEF;color:#6FD6F7">مساعد ذكي (AI)</span><span class="badge"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${presenceColor(m.presence)}"></i> ${esc(DB.presenceOf(m.presence).label)}</span></div><span class="sub">${esc(m.title || '')} · مساعد ذكي بيشتغل جوه المكتب</span></div></div>
       <div class="section"><h4>بيساعد إزاي</h4><p class="note">${esc(m.aiNote || 'مساعد ذكي جوه المكتب: بيسجل وينظم شغل القسم، وبيقرأ المهام والتسليمات اللي بتتسجل هنا. ملوش أي وصول لواتساب أو إيميل أو أي حاجة برة التطبيق، ومش بينفذ أي حاجة لوحده — التنفيذ الفعلي بيتم برة التطبيق وبيتسجل هنا.')}</p></div>
       <div class="section"><h4>الشغل اللي بيمسكه</h4><div class="kv">${(m.responsibilities || []).map((r) => `<div class="kv-row">• ${esc(r)}</div>`).join('') || '<p class="empty">مفيش مسؤوليات مسجلة</p>'}</div></div>
       <div class="section"><h4>مهام قسمه المفتوحة (${deptTasks.length})</h4><div class="task-list">${deptTasks.length ? deptTasks.slice(0, 8).map(taskCard).join('') : '<p class="empty">مفيش مهام مفتوحة في القسم</p>'}</div>${deptTasks.length > 8 ? `<p class="note">وباقي ${deptTasks.length - 8} مهمة في لوحة القسم.</p>` : ''}</div>
@@ -433,7 +433,7 @@ function openDepartment(deptId) {
   const people = S.members.filter((m) => m.departmentId === deptId);
   const tasks = visibleTasks().filter((t) => t.departmentId === deptId);
   openDrawer(dept.name, `قسم · ${people.length} موظف · ${tasks.filter((t) => t.status !== 'done').length} مهمة مفتوحة`, `
-    <div class="section"><h4>الفريق</h4><div class="people-row">${people.map((p) => `<button type="button" class="person-chip" data-member="${p.id}"><span class="av" style="background:${p.color || '#4a86d8'}">${esc((p.name || '؟')[0])}</span><span>${esc(p.name)}</span><span class="pres" style="background:${presenceColor(p.presence)}"></span></button>`).join('') || '<p class="empty">مفيش أعضاء في القسم — دور شاغر</p>'}</div></div>
+    <div class="section"><h4>الفريق</h4><div class="people-row">${people.map((p) => `<button type="button" class="person-chip" data-member="${p.id}"><span class="av" style="background:${p.color || '#4A86D8'}">${esc((p.name || '؟')[0])}</span><span>${esc(p.name)}</span><span class="pres" style="background:${presenceColor(p.presence)}"></span></button>`).join('') || '<p class="empty">مفيش أعضاء في القسم — دور شاغر</p>'}</div></div>
     ${DB.STATUSES.map((st) => { const list = tasks.filter((t) => t.status === st.id); return list.length ? `<div class="section"><h4 style="color:${st.color}">${esc(st.label)} (${list.length})</h4><div class="task-list">${list.map((t) => taskCard(t)).join('')}</div></div>` : ''; }).join('')}
     ${tasks.length ? '' : '<p class="empty">مفيش مهام على القسم ده</p>'}
     <div class="form-actions"><button type="button" class="btn gold" id="openBoardDept">لوحة مهام القسم</button></div>
@@ -452,7 +452,7 @@ function taskCard(t) {
   const o = memberById(t.ownerId); const d = deptById(t.departmentId); const st = DB.statusOf(t.status); const due = dueInfo(t);
   const liveBadge = t.live ? ' <span class="badge live">شغل حقيقي</span>' : '';
   return `<div class="task"><h5>${esc(t.title)}${liveBadge}${t.demo ? ' <span class="badge demo">تجريبي</span>' : ''}</h5>
-    <div class="meta"><span class="chip">${esc(t.project || 'بدون مشروع')}</span><span class="chip" style="color:${st.color}">${esc(st.label)}</span>${o ? `<span class="chip">${esc(o.name)}</span>` : '<span class="chip">من غير مسؤول</span>'}${d ? `<span class="chip">${esc(d.name)}</span>` : ''}${t.blocked ? '<span class="chip due-late">متوقف</span>' : ''}${(() => { const a = memberById(t.assistantId); return a ? `<span class="chip" style="color:#9df0cd">مساعد: ${esc(a.name)}</span>` : ''; })()}${due ? `<span class="chip ${due.cls}">${esc(due.label)} · ${esc(fmtDate(t.due))}</span>` : ''}</div>
+    <div class="meta"><span class="chip">${esc(t.project || 'بدون مشروع')}</span><span class="chip" style="color:${st.color}">${esc(st.label)}</span>${o ? `<span class="chip">${esc(o.name)}</span>` : '<span class="chip">من غير مسؤول</span>'}${d ? `<span class="chip">${esc(d.name)}</span>` : ''}${t.blocked ? '<span class="chip due-late">متوقف</span>' : ''}${(() => { const a = memberById(t.assistantId); return a ? `<span class="chip" style="color:#6FD6F7">مساعد: ${esc(a.name)}</span>` : ''; })()}${due ? `<span class="chip ${due.cls}">${esc(due.label)} · ${esc(fmtDate(t.due))}</span>` : ''}</div>
     <div class="meta"><span>المخرَج المطلوب: ${esc(t.output || '—')}</span></div>
     ${t.needsOwner && t.status !== 'done' ? '<span class="badge">مستني قرار المالك</span>' : ''}
     <div class="task-actions"><button type="button" class="btn tiny" data-task="${t.id}">تفاصيل</button>${!t.live && t.status !== 'done' ? `<button type="button" class="btn tiny" data-handoff="${t.id}">تسليم / نقل</button>` : ''}</div></div>`;
@@ -582,7 +582,7 @@ function openProjects() {
     const tasks = visibleTasks().filter((t) => t.project === p.name);
     const open = tasks.filter((t) => t.status !== 'done');
     const late = open.filter((t) => t.due && daysBetween(t.due, todayISO()) < 0).length;
-    const color = p.status === 'شغال' ? '#3fae86' : p.status === 'متوقف' ? '#e2604a' : '#c9a227';
+    const color = p.status === 'شغال' ? '#00AEEF' : p.status === 'متوقف' ? '#E2604A' : '#00AEEF';
     return `<div class="task"><h5>${esc(p.name)}</h5>
       <div class="meta"><span class="chip" style="color:${color}">${esc(p.status || '—')}</span><span class="chip">${open.length} مهمة مفتوحة</span>${late ? `<span class="chip due-late">${late} متأخرة</span>` : ''}</div>
       ${p.note ? `<div class="meta"><span>${esc(p.note)}</span></div>` : ''}
@@ -644,7 +644,7 @@ function leadCard(l) {
   const late = l.nextDate && daysBetween(l.nextDate, todayISO()) < 0;
   const isToday = l.nextDate && l.nextDate === todayISO();
   return `<div class="task"><h5>${esc(l.name)}${l.demo ? ' <span class="badge demo">تجريبي</span>' : ''}</h5>
-    <div class="meta"><span class="chip">${esc(l.stage)}</span>${l.company ? `<span class="chip">${esc(l.company)}</span>` : ''}${l.source ? `<span class="chip">${esc(l.source)}</span>` : ''}${l.waitingReply && leadIsOpen(l) ? '<span class="chip" style="color:#e2b04a">مستني رد</span>' : ''}</div>
+    <div class="meta"><span class="chip">${esc(l.stage)}</span>${l.company ? `<span class="chip">${esc(l.company)}</span>` : ''}${l.source ? `<span class="chip">${esc(l.source)}</span>` : ''}${l.waitingReply && leadIsOpen(l) ? '<span class="chip" style="color:#6FD6F7">مستني رد</span>' : ''}</div>
     <div class="meta">${l.contact ? `<span class="chip">${esc(l.contact)}</span>` : ''}${l.service ? `<span class="chip">${esc(l.service)}</span>` : ''}<span class="chip">القيمة: ${esc(leadMoney(l.value))}</span></div>
     <div class="meta"><span class="chip">آخر تواصل: ${esc(fmtDate(l.lastContact))}</span><span class="chip ${late ? 'due-late' : isToday ? 'due-today' : ''}">${esc(l.nextStep || 'مفيش خطوة محددة')}${l.nextDate ? ' · ' + esc(fmtDate(l.nextDate)) : ''}</span></div>
     ${l.notes ? `<div class="meta"><span>${esc(l.notes)}</span></div>` : ''}
@@ -1210,7 +1210,7 @@ function openSettings() {
     const actions = isAI(m)
       ? `<button type="button" class="btn tiny" data-ai-card="${m.id}">الكارت</button><button type="button" class="btn tiny danger" data-del-ai="${m.id}">مسح</button>`
       : (m.isOwner ? '' : `<button type="button" class="btn tiny" data-edit-member="${m.id}">تعديل</button><button type="button" class="btn tiny danger" data-del-member="${m.id}">مسح</button>`);
-    return `<div class="list-row"><span style="width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:${m.color || '#4a86d8'};color:#08150f;font-weight:700">${esc((m.name || '؟')[0])}</span><div class="grow"><div>${esc(m.name)}${isAI(m) && m.title ? ' — ' + esc(m.title) : ''}${aiBadge} ${m.isOwner ? '· المالك' : ''}</div><div class="sub">${sub}</div></div><div class="row-actions">${actions}</div></div>`;
+    return `<div class="list-row"><span style="width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:${m.color || '#4A86D8'};color:#08101C;font-weight:700">${esc((m.name || '؟')[0])}</span><div class="grow"><div>${esc(m.name)}${isAI(m) && m.title ? ' — ' + esc(m.title) : ''}${aiBadge} ${m.isOwner ? '· المالك' : ''}</div><div class="sub">${sub}</div></div><div class="row-actions">${actions}</div></div>`;
   }).join('');
   const invites = S.invites.map((i) => `<div class="list-row"><div class="grow"><div>${esc(i.email)}</div><div class="sub">دعوة · ${esc(i.name || 'بدون اسم')} · ${esc((deptById(i.departmentId) || {}).name || '')}</div></div><div class="row-actions"><button type="button" class="btn tiny" data-copy-invite="${esc(i.email)}">انسخ اللينك</button><button type="button" class="btn tiny danger" data-del-invite="${esc(i.email)}">مسح</button></div></div>`).join('');
   const depts = S.departments.map((d) => `<div class="list-row"><span class="dot" style="width:12px;height:12px;border-radius:50%;background:${d.color}"></span><div class="grow"><div>${esc(d.name)}</div><div class="sub">${S.members.filter((m) => m.departmentId === d.id).length} موظف</div></div><div class="row-actions"><button type="button" class="btn tiny" data-edit-dept="${d.id}">تعديل</button></div></div>`).join('');
@@ -1324,7 +1324,7 @@ function openMemberForm(id) {
     <div class="field"><label>الاسم</label><input id="mName" value="${esc(m.name)}"></div>
     <div class="field"><label>المسمى</label><input id="mTitle" value="${esc(m.title)}"></div>
     <div class="form-row"><div class="field"><label>القسم</label><select id="mDept">${S.departments.map((d) => `<option value="${d.id}" ${d.id === m.departmentId ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div><div class="field"><label>حالة التواجد</label><select id="mPresence">${DB.PRESENCE.map((p) => `<option value="${p.id}" ${p.id === m.presence ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div></div>
-    <div class="field"><label>لون الأفاتار</label><input id="mColor" type="color" value="${esc(m.color || '#4a86d8')}"></div>
+    <div class="field"><label>لون الأفاتار</label><input id="mColor" type="color" value="${esc(m.color || '#4A86D8')}"></div>
     <div class="field"><label>المسؤوليات (سطر لكل مسؤولية)</label><textarea id="mResp">${esc((m.responsibilities || []).join('\n'))}</textarea></div>
     <div class="form-actions"><button type="button" class="btn gold" id="mSave">احفظ</button><button type="button" class="btn ghost" id="mBack">رجوع</button></div>
   `, {
@@ -1342,7 +1342,7 @@ function openMemberForm(id) {
 
 function openDeptForm(id) {
   const isNew = !id;
-  const d = isNew ? { id: DB.uid('d'), name: '', color: '#3fae86', x: 0, z: -1 } : deptById(id);
+  const d = isNew ? { id: DB.uid('d'), name: '', color: '#00AEEF', x: 0, z: -1 } : deptById(id);
   openDrawer(isNew ? 'قسم جديد' : 'تعديل قسم', d.name || '', `
     <div class="field"><label>اسم القسم</label><input id="dName" value="${esc(d.name)}"></div>
     <div class="field"><label>اللون</label><input id="dColor" type="color" value="${esc(d.color)}"></div>
@@ -1456,10 +1456,10 @@ function openMetrics() {
   const feedSum = WF.summary(FEED, S);
   openDrawer('أرقام الشركة', `${fmtDate(todayISO())} · من بيانات المكتب نفسها`, `
     <div class="metrics-grid">
-      ${metricCard('دخل الشهر', incomeValue, incomeSub, '#c9a227', 'income')}
-      ${metricCard('عدد العملاء', m.clients.count || '—', m.clients.count ? 'من العملاء المسجلين (عملاء محتملين/عروض/فواتير/اتفاقيات)' : 'مفيش عملاء مسجلين لسه', '#4a86d8', 'clients')}
-      ${metricCard('اشتراكات نشطة', m.subs.count == null ? '—' : String(m.subs.count), m.subs.count == null ? 'محتاج تسجيل من الإعدادات' : (m.subs.note || 'مسجّل يدويًا'), '#3fae86', 'subs')}
-      ${metricCard('أول عيادة اشتركت', m.firstClinic ? m.firstClinic.name : '—', m.firstClinic ? fmtDate(m.firstClinic.date) : 'لسه مفيش عيادة مشتركة مسجلة', '#8a7cf6', 'clinic')}
+      ${metricCard('دخل الشهر', incomeValue, incomeSub, '#00AEEF', 'income')}
+      ${metricCard('عدد العملاء', m.clients.count || '—', m.clients.count ? 'من العملاء المسجلين (عملاء محتملين/عروض/فواتير/اتفاقيات)' : 'مفيش عملاء مسجلين لسه', '#4A86D8', 'clients')}
+      ${metricCard('اشتراكات نشطة', m.subs.count == null ? '—' : String(m.subs.count), m.subs.count == null ? 'محتاج تسجيل من الإعدادات' : (m.subs.note || 'مسجّل يدويًا'), '#00AEEF', 'subs')}
+      ${metricCard('أول عيادة اشتركت', m.firstClinic ? m.firstClinic.name : '—', m.firstClinic ? fmtDate(m.firstClinic.date) : 'لسه مفيش عيادة مشتركة مسجلة', '#8A7CF6', 'clinic')}
     </div>
     <div class="form-actions"><button type="button" class="btn gold" id="newInvoice">سجّل فاتورة / دفعة</button><button type="button" class="btn" id="newClient">عميل جديد</button></div>
     <div class="section"><h4>الأرقام دي جاية منين</h4>
@@ -1764,9 +1764,9 @@ function openEodReport(date) {
   const pct = total ? Math.round((done / total) * 100) : 0;
   openDrawer('تقرير نهاية اليوم', `${fmtDate(plan.date)} · ${done}/${total} خلص`, `
     <div class="metrics-grid">
-      ${metricCard('اتعمل', String(done), `من ${total} بند وزّعهم ${plan.by || '—'}`, '#3fae86')}
-      ${metricCard('اتأخر', String(late), late ? 'لازم يتحل بكرة' : 'مفيش متأخرات', '#e2604a')}
-      ${metricCard('نسبة الإنجاز', pct + '%', fmtDate(plan.date), '#c9a227')}
+      ${metricCard('اتعمل', String(done), `من ${total} بند وزّعهم ${plan.by || '—'}`, '#00AEEF')}
+      ${metricCard('اتأخر', String(late), late ? 'لازم يتحل بكرة' : 'مفيش متأخرات', '#E2604A')}
+      ${metricCard('نسبة الإنجاز', pct + '%', fmtDate(plan.date), '#00AEEF')}
     </div>
     ${groups.map((g) => `<div class="section"><h4>${esc(g.label)} — ${g.done}/${g.rows.length}</h4><div class="plan-list">
       ${g.rows.map((r) => `<div class="plan-item"><div class="grow"><div class="plan-title">${esc(r.it.title)}</div><div class="meta"><span class="chip">${esc(r.it.project || 'بدون مشروع')}</span><span class="chip ${r.st.key === 'late' ? 'due-late' : ''}">${esc(r.st.label)}</span></div></div></div>`).join('')}
