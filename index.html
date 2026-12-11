@@ -45,6 +45,8 @@
 </style>
 </head>
 <body>
+<script>/* شبكة أمان: لو نسخة app.js القديمة كانت في الكاش، الهيكل بيتشال بعد 15 ثانية على أي حال */
+setTimeout(function(){var b=document.getElementById('bootSkel');if(b)b.remove();},15000);</script>
 <!-- هيكل أول رسم: بيتشال أول ما التطبيق أو شاشة الدخول تظهر -->
 <div id="bootSkel" aria-hidden="true">
   <div class="bs-bar">
@@ -117,7 +119,7 @@
 <div class="toast-wrap" id="toastWrap"></div>
 
 <script type="module" src="google-auth.js?v=20261210j"></script>
-<script type="module" src="app.js?v=20261211c"></script>
+<script type="module" src="app.js?v=20261211d"></script>
 <script type="module" src="pocket.js?v=20261211b"></script>
 <script type="module" src="pocket-gate.js?v=20261211a"></script>
 </body>
