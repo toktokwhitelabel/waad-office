@@ -182,7 +182,7 @@ async function bootAuth() {
       }
       ME = m;
       if (unsub) unsub();
-      const scoped = ME.isOwner ? null : { memberOnly: true, uid: ME.id };
+      const scoped = ME.isOwner ? null : { memberOnly: true, uid: ME.id, email: (ME.email || '').toLowerCase() };
       unsub = DB.subscribeOffice((st) => {
         S = Object.assign({}, S, st);
         if (!S.layout) S.layout = DB.DEFAULT_LAYOUTS;
@@ -2022,6 +2022,7 @@ function openTalk(memberId) {
           id: DB.uid('req'),
           memberId: m.id,
           memberName: m.name,
+          memberEmail: (m.email || '').toLowerCase(),
           departmentId: m.departmentId || '',
           text,
           status: 'مستلم',
