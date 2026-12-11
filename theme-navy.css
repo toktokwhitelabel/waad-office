@@ -1,0 +1,32 @@
+/* ============================================================
+   theme-navy.css — توحيد استوديو العروض على هوية «كحلي + أزرق».
+   بيتحمّل بعد quote.css وبيعدّل لونه بس؛ quote.css وquote.js مالهمش دعوة.
+   ============================================================ */
+.wd-studio, .wd-saved {
+  --wd-navy:#0A1220; --wd-navy-2:#101D31; --wd-navy-3:#16283F;
+  --wd-blue:#00AEEF; --wd-blue-deep:#0B6FA8; --wd-blue-soft:#6FD6F7;
+}
+.wd-studio{ background:radial-gradient(900px 500px at 85% -10%,rgba(0,174,239,.10),transparent 65%), #0A1220; color:#E8EEF6; }
+.wd-bar{ background:rgba(10,18,32,.94); border-block-end:1px solid rgba(0,174,239,.22); }
+.wd-bar h2{ color:#F2F7FC; }
+.wd-bar .wd-bar-sub{ color:#8C99A8; }
+.wd-seg{ background:#101D31; border-color:rgba(0,174,239,.26); }
+.wd-seg button{ color:#8C99A8; }
+.wd-seg button[aria-pressed="true"]{ background:#00AEEF; color:#08101C; }
+.wd-btn{ border-color:rgba(0,174,239,.30); background:#16283F; color:#E8EEF6; }
+.wd-btn:hover{ background:#1B3450; }
+.wd-btn.primary{ background:linear-gradient(160deg,#6FD6F7,#00AEEF); color:#08101C; border-color:#0B6FA8; }
+.wd-form-pane{ border-inline-end:1px solid rgba(0,174,239,.18); }
+.wd-card{ background:#101D31; border-color:rgba(0,174,239,.20); }
+.wd-card h3{ color:#00AEEF; }
+.wd-field label{ color:#8C99A8; }
+.wd-field input,.wd-field textarea,.wd-field select{ border-color:rgba(0,174,239,.22); background:#0C1626; color:#E8EEF6; }
+.wd-field input:focus,.wd-field textarea:focus,.wd-field select:focus{ border-color:#00AEEF; box-shadow:0 0 0 3px rgba(0,174,239,.14); }
+.wd-items-head{ color:#8C99A8; }
+.wd-item input{ border-color:rgba(0,174,239,.20); background:#0C1626; color:#E8EEF6; }
+.wd-item input:focus{ border-color:#00AEEF; }
+.wd-add{ border-color:rgba(0,174,239,.45); color:#6FD6F7; }
+.wd-sum b{ color:#F2F7FC; }
+.wd-sum.grand b{ color:#6FD6F7; }
+.wd-saved{ background:#0A1220; }
+.wd-toastline{ background:#16283F; color:#E8EEF6; }
