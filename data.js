@@ -141,6 +141,8 @@ export function subscribeOffice(cb, opts) {
     let target = collection(db, col);
     // العضو بيقرأ مهامه بس (وقواعد Firestore بتفرض نفس القيد)
     if (scoped && (key === 'tasks' || key === 'handoffs')) target = query(collection(db, col), where('ownerId', '==', opts.uid));
+    // الموظف بيقرأ طلباته هو بس — بنفس القيد اللي في القواعد
+    if (scoped && key === 'requests' && opts.email) target = query(collection(db, col), where('memberEmail', '==', String(opts.email).toLowerCase()));
     const un = onSnapshot(target, (snap) => {
       state[key] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       emit();
