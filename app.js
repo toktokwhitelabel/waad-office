@@ -101,13 +101,17 @@ function kindBadge(m) {
 }
 
 // ---------------- المصادقة ----------------
+function hideBootSkeleton() { const bs = document.getElementById('bootSkel'); if (bs) bs.remove(); }
+
 function showAuth(message) {
+  hideBootSkeleton();
   $('#appRoot').hidden = true;
   $('#authScreen').hidden = false;
   if (message) { $('#authMsg').textContent = message; $('#authMsg').hidden = false; }
   else $('#authMsg').hidden = true;
 }
 function showApp() {
+  hideBootSkeleton();
   $('#authScreen').hidden = true;
   $('#appRoot').hidden = false;
 }
@@ -2218,7 +2222,7 @@ function boot() {
   const narrow = window.matchMedia('(max-width: 820px)').matches;
   if (narrow) setView('2d');
   if (!narrow) init3D();
-  loadFeed();
+  setTimeout(loadFeed, 1200);
   bootAuth();
 }
 
