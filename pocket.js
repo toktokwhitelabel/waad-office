@@ -88,43 +88,43 @@
   function css() {
     return `
     #pocket{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;gap:0;
-      background:radial-gradient(120% 60% at 50% 0%,#16241f 0%,#0b1310 60%,#080f0c 100%);
-      color:#e9f0ea;font-family:inherit;overflow:auto;padding:22px 18px calc(22px + env(safe-area-inset-bottom));
+      background:radial-gradient(120% 60% at 50% 0%,#0C1626 0%,#08101C 60%,#08101C 100%);
+      color:#E8EEF6;font-family:inherit;overflow:auto;padding:22px 18px calc(22px + env(safe-area-inset-bottom));
       animation:pocketIn .32s ease both}
     @keyframes pocketIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
     #pocket .pk-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}
-    #pocket .pk-hi{font-size:13px;color:#8fa79b;letter-spacing:.2px}
+    #pocket .pk-hi{font-size:13px;color:#8C99A8;letter-spacing:.2px}
     #pocket .pk-name{font-size:22px;font-weight:700;margin-top:2px}
-    #pocket .pk-date{font-size:12px;color:#7d9288;margin-top:6px}
-    #pocket .pk-close{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);color:#c9d6cf;
+    #pocket .pk-date{font-size:12px;color:#8C99A8;margin-top:6px}
+    #pocket .pk-close{background:rgba(242,247,252,.06);border:1px solid rgba(242,247,252,.08);color:#E8EEF6;
       border-radius:12px;padding:8px 12px;font-size:12px;cursor:pointer}
     #pocket .pk-count{display:flex;align-items:baseline;gap:8px;margin:0 0 14px}
-    #pocket .pk-count b{font-size:30px;color:#e7c65a;font-variant-numeric:tabular-nums}
-    #pocket .pk-count span{font-size:13px;color:#8fa79b}
-    #pocket .pk-card{background:linear-gradient(180deg,#13221c 0%,#101b16 100%);border:1px solid rgba(255,255,255,.06);
-      border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
-    #pocket .pk-card[data-tone=money]{border-inline-start:3px solid #c9a227}
-    #pocket .pk-card[data-tone=blocked]{border-inline-start:3px solid #e2974a}
-    #pocket .pk-card[data-tone=late]{border-inline-start:3px solid #d96b6b}
+    #pocket .pk-count b{font-size:30px;color:#6FD6F7;font-variant-numeric:tabular-nums}
+    #pocket .pk-count span{font-size:13px;color:#8C99A8}
+    #pocket .pk-card{background:linear-gradient(180deg,#0C1626 0%,#0A1220 100%);border:1px solid rgba(242,247,252,.06);
+      border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:0 10px 30px rgba(7,13,22,.35)}
+    #pocket .pk-card[data-tone=money]{border-inline-start:3px solid #00AEEF}
+    #pocket .pk-card[data-tone=blocked]{border-inline-start:3px solid #E2A15C}
+    #pocket .pk-card[data-tone=late]{border-inline-start:3px solid #D96B6B}
     #pocket .pk-title{font-size:16px;font-weight:700;line-height:1.5}
-    #pocket .pk-why{font-size:13px;color:#9db0a6;line-height:1.7;margin-top:6px}
-    #pocket .pk-who{font-size:12px;color:#7d9288;margin-top:10px}
+    #pocket .pk-why{font-size:13px;color:#8C99A8;line-height:1.7;margin-top:6px}
+    #pocket .pk-who{font-size:12px;color:#8C99A8;margin-top:10px}
     #pocket .pk-actions{display:flex;gap:8px;margin-top:14px}
-    #pocket .pk-yes{flex:1;background:#c9a227;color:#151006;border:0;border-radius:12px;padding:12px 14px;
+    #pocket .pk-yes{flex:1;background:#00AEEF;color:#08101C;border:0;border-radius:12px;padding:12px 14px;
       font-size:15px;font-weight:700;cursor:pointer;transition:transform .12s ease,filter .12s ease}
     #pocket .pk-yes:hover{filter:brightness(1.06)}
     #pocket .pk-yes:active{transform:scale(.985)}
-    #pocket .pk-no{background:transparent;color:#8fa79b;border:1px solid rgba(255,255,255,.1);border-radius:12px;
+    #pocket .pk-no{background:transparent;color:#8C99A8;border:1px solid rgba(242,247,252,.1);border-radius:12px;
       padding:12px 14px;font-size:13px;cursor:pointer}
-    #pocket .pk-state{margin-top:12px;font-size:13px;display:flex;align-items:center;gap:8px;color:#9db0a6}
-    #pocket .pk-dot{width:8px;height:8px;border-radius:50%;background:#c9a227;animation:pkPulse 1.4s infinite}
+    #pocket .pk-state{margin-top:12px;font-size:13px;display:flex;align-items:center;gap:8px;color:#8C99A8}
+    #pocket .pk-dot{width:8px;height:8px;border-radius:50%;background:#00AEEF;animation:pkPulse 1.4s infinite}
     @keyframes pkPulse{0%,100%{opacity:.35}50%{opacity:1}}
-    #pocket .pk-reply{margin-top:12px;background:rgba(201,162,39,.08);border:1px solid rgba(201,162,39,.22);
-      border-radius:14px;padding:12px;font-size:13.5px;line-height:1.8;color:#eadfbe}
-    #pocket .pk-reply b{display:block;font-size:11px;color:#c9a227;margin-bottom:6px;letter-spacing:.3px}
-    #pocket .pk-empty{text-align:center;padding:40px 10px;color:#8fa79b}
-    #pocket .pk-empty b{display:block;color:#e9f0ea;font-size:16px;margin-bottom:8px}
-    #pocket .pk-foot{margin-top:auto;padding-top:18px;font-size:11.5px;color:#5f7269;text-align:center}
+    #pocket .pk-reply{margin-top:12px;background:rgba(0,174,239,.08);border:1px solid rgba(0,174,239,.22);
+      border-radius:14px;padding:12px;font-size:13.5px;line-height:1.8;color:#C9D2DC}
+    #pocket .pk-reply b{display:block;font-size:11px;color:#00AEEF;margin-bottom:6px;letter-spacing:.3px}
+    #pocket .pk-empty{text-align:center;padding:40px 10px;color:#8C99A8}
+    #pocket .pk-empty b{display:block;color:#E8EEF6;font-size:16px;margin-bottom:8px}
+    #pocket .pk-foot{margin-top:auto;padding-top:18px;font-size:11.5px;color:#8C99A8;text-align:center}
     `;
   }
 
