@@ -1,0 +1,33 @@
+name: waad-icons
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  write-icons:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: write icons from base64
+        run: |
+          set -euo pipefail
+          payload=$(ls -1 *waad-icons.b64 2>/dev/null | head -1 || true)
+          if [ -z "${payload:-}" ]; then echo "no payload"; exit 0; fi
+          while IFS=$'\t' read -r path data; do
+            [ -z "$path" ] && continue
+            mkdir -p "$(dirname "$path")"
+            printf '%s' "$data" | base64 -d > "$path"
+          done < "$payload"
+          cp icons/waad-192.png icons/icon-192.png
+          cp icons/waad-512.png icons/icon-512.png
+          cp icons/waad-maskable-512.png icons/maskable-512.png
+          cp icons/waad-apple-180.png icons/apple-touch-icon.png
+          rm -f "$payload" 11-index.html .github/workflows/waad-icons.yml
+          git config user.name "waad-office"
+          git config user.email "office@waad.local"
+          git add -A
+          git commit -m "waad icons: W from brand board (favicon, apple-touch, maskable)"
+          git push origin HEAD:main
